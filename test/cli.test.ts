@@ -41,7 +41,7 @@ test("Git commit-msg hook rejects final trailers and allows ordinary commits", a
   for (const message of messages) {
     const result = gitAt(home, project, "commit", "--allow-empty", "-m", message);
     assert.notEqual(result.status, 0);
-    assert.match(result.stderr, /Commit rejected/);
+    assert.match(result.stderr, /BLOCKED.*Commit rejected/);
   }
   const messageFile = path.join(project, "message.txt");
   await writeFile(messageFile, messages[0]!);

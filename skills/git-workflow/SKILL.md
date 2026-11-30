@@ -15,13 +15,24 @@ Preserve unrelated user changes and stage explicit intended paths or hunks only.
 
 Follow the repository's branch and commit naming rules. If the team requires a Jira ID, reuse one from the current branch or user input and never invent one. Ask only if the requested operation requires an unavailable identifier.
 
-## Strict authorship policy
+## Strict authorship policy — ABSOLUTE RULE
 
-- Never add `Co-authored-by:` trailers (case-insensitive), co-author metadata, or equivalent attribution to commits or pull requests. This applies to every coding agent, including GitHub Copilot, Codex, Claude, and Cursor.
-- Never append AI/agent signatures, credits, or footers such as "Generated with Copilot" or "Assisted by Claude" to commit messages or pull request titles/descriptions.
-- Do not supply attribution through `git commit --trailer`, commit-message templates, API fields, or another indirect mechanism. Do not change the configured Git author/committer identity or use `--author` to credit an agent.
-- Before creating a commit or pull request, inspect the complete proposed message, including its body and trailers, and remove any automatically suggested attribution. Before pushing, inspect the new commits' complete messages with `git log <base>..HEAD --format=full` and verify the same policy.
-- If a hook, tool, or host adds forbidden attribution, stop before publishing and report the blocker. Do not bypass hooks, change tool configuration, amend existing commits, or rewrite published history without explicit authorization.
+**NEVER add `Co-authored-by:` trailers (any casing), co-author metadata, or any form of AI/agent attribution to commits or pull requests. This rule is non-negotiable and enforced by hooks that will reject violations.**
+
+This applies to every coding agent, including GitHub Copilot, Codex, Claude, Cursor, and Gemini. The commit author must remain the human developer.
+
+**Prohibited actions (every one of these will be blocked):**
+- Adding `Co-authored-by:` trailers through any mechanism: `-m`, `--trailer`, heredoc, `-F`, templates, or API fields.
+- Using `--author` to set the Git author to any AI/agent identity (Claude, Copilot, Codex, Cursor, GPT, Gemini, Anthropic, OpenAI, or similar).
+- Appending AI/agent signatures, credits, or footers such as "Generated with Copilot", "Assisted by Claude", "Co-authored with…", or any variation.
+- Accepting or keeping automatically suggested co-author attribution from any tool or host — you must actively remove it.
+
+**Before every commit or pull request:**
+1. Inspect the **complete** proposed message, including body and all trailers.
+2. Remove any automatically suggested attribution — do not leave it.
+3. Before pushing, verify with `git log <base>..HEAD --format=full` that no commits contain forbidden attribution.
+
+If a hook, tool, or host adds forbidden attribution, **stop immediately** before publishing and report the blocker. Do not bypass hooks, change tool configuration, amend existing commits, or rewrite published history without explicit authorization.
 
 Before committing, confirm required validation and scan the intended changes for secrets/artifacts. Do not include unrelated changes. Do not change Git identity, credentials, credential helpers, or authentication configuration.
 
