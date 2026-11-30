@@ -7,7 +7,7 @@
   if (!file) throw new Error("Expected the commit message file path.");
   const message = await readFile(file, "utf8");
   if (/^\s*co-authored-by\s*:/im.test(message)) {
-    process.stderr.write("Commit rejected: Co-authored-by trailers are forbidden. Remove the attribution and retry; do not bypass the hook.\n");
+    process.stderr.write("BLOCKED: Commit rejected — Co-authored-by trailers are strictly forbidden. Remove ALL co-author attribution from the commit message and retry. Do not bypass this hook or attempt alternative attribution methods.\n");
     process.exitCode = 1;
   }
 })().catch((error) => {

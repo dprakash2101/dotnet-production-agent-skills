@@ -46,9 +46,32 @@ test('Claude guard rejects co-author attribution in commit and PR commands', () 
     assert.equal(result.status, 0, result.stderr);
     const output = JSON.parse(result.stdout).hookSpecificOutput;
     assert.equal(output.permissionDecision, 'deny', command);
-    assert.match(output.permissionDecisionReason, /Remove the co-author trailer/);
+    assert.match(output.permissionDecisionReason, /co-author/i);
   }
   for (const command of ['git commit -m "Fix"', 'gh pr create --body "Fix"', 'rg "Co-authored-by:" .', 'git log --grep="Co-authored-by:"']) {
+    assert.equal(decide(command), 'allow', command);
+  }
+});
+
+test('guard blocks --author with AI agent identities', () => {
+  for (const command of [
+    'git commit -m "Fix" --author="Claude <noreply@anthropic.com>"',
+    'git commit -m "Fix" --author "Copilot <copilot@github.com>"',
+    'git commit -m "Fix" --author="Codex <codex@openai.com>"',
+    'git commit -m "Fix" --author "Cursor <cursor@cursor.sh>"',
+    'git commit -m "Fix" --author="GPT <gpt@openai.com>"',
+    'git commit -m "Fix" --author="Gemini <gemini@google.com>"',
+    'git commit -m "Fix" --author "Anthropic <agent@anthropic.com>"',
+    'git commit -m "Fix" --author="OpenAI <agent@openai.com>"',
+    'git commit -m "Fix" --author "AI Agent <agent@example.com>"',
+  ]) {
+    assert.equal(decide(command), 'deny', command);
+  }
+  // Human authors must be allowed
+  for (const command of [
+    'git commit -m "Fix" --author="Dev Prakash <dev@example.com>"',
+    'git commit -m "Fix" --author "John Doe <john@example.com>"',
+  ]) {
     assert.equal(decide(command), 'allow', command);
   }
 });
