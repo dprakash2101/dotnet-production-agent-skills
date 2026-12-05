@@ -11,3 +11,5 @@ Inspect existing telemetry instrumentation, exporter configuration, service nami
 - Define metrics for actionable throughput, failure, latency and saturation; avoid customer IDs, request IDs, URLs with unbounded values, and other high-cardinality metric labels.
 - Never record secrets or raw sensitive payloads in logs, traces, metrics, baggage or exception attributes. Follow approved redaction and retention policies.
 - Select sampling and alerts based on volume, severity and cost; ensure critical failure signals remain observable. Test propagation and sensitive-data exclusion where changed.
+
+Read [references/signals.md](references/signals.md) when writing spans, metrics, propagation, sampling, redaction, alerts, or telemetry tests; skip it for small changes it does not touch.

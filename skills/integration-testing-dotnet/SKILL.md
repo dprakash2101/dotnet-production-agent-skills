@@ -12,3 +12,5 @@ Follow the repository test framework and existing fixture conventions. Identify 
 - Use an existing emulator or isolated service for messaging and external dependencies when practical; otherwise substitute the boundary deliberately and state what is not covered. Never connect a test to production resources.
 - Isolate test data and resource names; clean up owned resources. Control time and parallelism, bound waiting, and avoid tests that depend on execution order or arbitrary sleeps.
 - Cover representative success and failure paths, cancellation and concurrency where material. Run the narrow affected suite and report unavailable dependencies or skipped checks.
+
+Read [references/test-host-patterns.md](references/test-host-patterns.md) when WebApplicationFactory setup, real-provider databases, emulators, determinism, or test isolation; skip it for small changes it does not touch.

@@ -21,6 +21,7 @@ Choose the smallest matching workflow. Do not turn classification into a deliver
 | Testing only | `unit-testing` |
 | API deprecation/removal | `api-endpoint-deprecation` |
 | Dependency work | `dependency-management` |
+| Behavior when a dependency fails (outage, timeout, degradation) | `fault-tolerance`; add `retry-resilience` only if retries are requested or already required, and the matching provider skill (for example `redis-dotnet`) |
 | Google Cloud data/messaging | Load only the matching Pub/Sub, BigQuery, or Firestore skill |
 | PostgreSQL/Oracle access | `relational-database-dotnet` and only its matching provider reference; also load `ef-core-safety` when EF Core behavior is involved |
 | Commit/push/branch work | `git-workflow` |

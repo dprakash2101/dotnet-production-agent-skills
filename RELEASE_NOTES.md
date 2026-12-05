@@ -6,6 +6,8 @@
 
 - Interactive installer: running `install` in a terminal with no `--target`/`--scope` asks which agents to install for and whether to install globally or into the current project, then shows exactly what will change. Scripted and CI use is unchanged.
 - `--keep-claude-attribution` leaves Claude Code's commit/PR attribution settings untouched (they are still disabled by default).
+- New `fault-tolerance` skill: decide how a system degrades or fails when Redis, databases, APIs, or brokers time out (fallbacks, bounded timeouts, circuit breakers, bulkheads, fail-open vs fail-closed), with a worked Redis example and failure-injection tests. Retries remain with `retry-resilience`.
+- On-demand reference guides for `deployment-readiness-dotnet`, `performance-diagnostics-dotnet`, `observability-dotnet`, `background-services-dotnet`, `http-client-integrations`, `integration-testing-dotnet`, and `api-contract-safety`.
 - Optional `.agent-guardrails/policy.json` lets a human declare `protectedBranches` and `allowForcePush` globs.
 
 ### Improved
