@@ -69,7 +69,7 @@ window.SKILLS_DATA = [
     whenToUse: "Use for new APIs, major features, new integrations, or layering decisions; not for routine localized edits.",
     tags: ["clean-architecture", "di", "boundaries", "layers"],
     hasReferences: true,
-    references: ["references/architecture-patterns.md"],
+    references: ["references/design-checks.md"],
     examplePrompt: "Review the proposed bounded context boundary and service lifetime registrations for the new payment subsystem."
   },
   {
@@ -83,7 +83,7 @@ window.SKILLS_DATA = [
     whenToUse: "Use for features, enhancements, fixes after diagnosis, and requested refactoring adhering to repository idioms.",
     tags: ["csharp", "dotnet", "clean-code", "implementation"],
     hasReferences: true,
-    references: ["references/idiomatic-csharp.md"],
+    references: ["references/runtime-safety.md"],
     examplePrompt: "Implement the OrderDiscountCalculator service using modern C# 12 patterns and dependency injection."
   },
   {
@@ -167,7 +167,7 @@ window.SKILLS_DATA = [
     whenToUse: "Use when adding or changing exception paths, cancellation token propagation, or centralized ProblemDetails handlers.",
     tags: ["exceptions", "cancellation", "problemdetails", "resilience"],
     hasReferences: true,
-    references: ["references/api-boundaries.md"],
+    references: ["references/customer-facing-api.md"],
     examplePrompt: "Implement centralized ProblemDetails exception handling for DomainException and OperationCanceledException."
   },
   {

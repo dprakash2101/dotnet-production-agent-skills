@@ -1,5 +1,27 @@
 # Release notes
 
+## Unreleased
+
+### New
+
+- Interactive installer: running `install` in a terminal with no `--target`/`--scope` asks which agents to install for and whether to install globally or into the current project, then shows exactly what will change. Scripted and CI use is unchanged.
+- `--keep-claude-attribution` leaves Claude Code's commit/PR attribution settings untouched (they are still disabled by default).
+- Optional `.agent-guardrails/policy.json` lets a human declare `protectedBranches` and `allowForcePush` globs.
+
+### Improved
+
+- The command guard now parses commands (quotes, chains, heredocs, `$(...)`, `sudo`/`env`, `sh -c`, `eval`) instead of matching raw text. This closes bypasses such as `git push origin +main` and `sudo git push -f`, and removes false positives on commit messages that merely mention a dangerous command.
+- Force push: protected branches are denied, `--force-with-lease` on other branches is allowed, and plain `--force` asks for approval on hosts that can prompt (Claude Code, Cursor). Other hosts deny it with instructions. `git reset --hard`, `git clean -f` and `git branch -D` now ask instead of hard-blocking where supported.
+- The guard fails closed on internal errors, and the Claude Code hook resolves the script through `$CLAUDE_PROJECT_DIR`, so it keeps working after the agent changes directory. Existing installs migrate on `update`.
+- AI generated-by/assisted-by footers and the robot-emoji signature are rejected in commits and pull requests by both the guard and the Git `commit-msg` hook, in addition to `Co-authored-by:`.
+- The release workflow now opens a pull request that syncs `package.json` and `package-lock.json` to the published version, so the repository no longer lags behind npm and the tag.
+- CI runs on Ubuntu and macOS (Windows non-blocking). A new test fails when `skills/`, `docs/skills-data.js` and the README catalog disagree.
+- Move the detailed Git hook guide out of the README to `docs/git-hook.md`; stop pinning stale versions in examples.
+
+### Fixed
+
+- Documentation catalog linked three skills to reference files that do not exist.
+
 ## v0.4.1 — Claude attribution fix
 
 - Disable Claude Code's built-in commit trailers, PR credits, and session links during user and project installs/updates, with legacy `includeCoAuthoredBy: false` compatibility. Preserve unrelated settings and retain the disabled-attribution preference on uninstall.

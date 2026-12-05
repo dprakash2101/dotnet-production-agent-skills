@@ -41,6 +41,7 @@ permissions:
   contents: write
   id-token: write
   deployments: write
+  pull-requests: write
 
 concurrency:
   group: publish-npm
@@ -156,3 +157,35 @@ jobs:
           PACKAGE_URL="https://www.npmjs.com/package/${PACKAGE}/v/${VERSION}"
           echo "package_url=${PACKAGE_URL}" >> "$GITHUB_OUTPUT"
           echo "Published ${PACKAGE_URL}"
+
+      # A release publishes the tag's version, but the repository still holds the old number. Record the
+      # published version on the default branch through a pull request (the branch is PR-protected).
+      # Failure here must not mark an already-published release as failed, so it only warns.
+      - name: Open pull request syncing the released version
+        if: github.event_name == 'release' && steps.version.outputs.changed == 'true'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.version.outputs.version }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          RELEASE_GIT_NAME: ${{ vars.RELEASE_GIT_NAME }}
+          RELEASE_GIT_EMAIL: ${{ vars.RELEASE_GIT_EMAIL }}
+        run: |
+          set -euo pipefail
+          if [ -z "${RELEASE_GIT_NAME}" ] || [ -z "${RELEASE_GIT_EMAIL}" ]; then
+            echo "::warning::Published v${VERSION}, but could not sync package.json: set repository variables RELEASE_GIT_NAME and RELEASE_GIT_EMAIL."
+            exit 1
+          fi
+          BRANCH="chore/sync-version-v${VERSION}"
+          git config user.name "${RELEASE_GIT_NAME}"
+          git config user.email "${RELEASE_GIT_EMAIL}"
+          git switch -c "${BRANCH}"
+          git add package.json package-lock.json
+          git commit -m "chore: sync package version to v${VERSION}"
+          git push origin "${BRANCH}"
+          gh pr create \
+            --base "${DEFAULT_BRANCH}" \
+            --head "${BRANCH}" \
+            --title "chore: sync package version to v${VERSION}" \
+            --body "Records the version published by the v${VERSION} release workflow so package.json and package-lock.json match npm and the git tag." \
+            || echo "::warning::Pushed ${BRANCH} but could not open the pull request; open it manually."
