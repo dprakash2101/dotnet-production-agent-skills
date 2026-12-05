@@ -12,3 +12,5 @@ Follow the existing hosting and scheduling architecture. Define ownership, concu
 - Bound queues and concurrency according to downstream capacity. Treat restarts, duplicate work and ambiguous outcomes explicitly; make side effects idempotent where required.
 - Classify poison work and permanent failures separately from transient failures. Do not add retries unless explicitly requested or required by existing architecture.
 - Test cancellation, host shutdown, capacity, failure handling and representative duplicate work with deterministic coordination.
+
+Read [references/worker-patterns.md](references/worker-patterns.md) when implementing periodic or queue-fed workers, shutdown behavior, backpressure, or worker tests; skip it for small changes it does not touch.

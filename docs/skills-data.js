@@ -69,7 +69,7 @@ window.SKILLS_DATA = [
     whenToUse: "Use for new APIs, major features, new integrations, or layering decisions; not for routine localized edits.",
     tags: ["clean-architecture", "di", "boundaries", "layers"],
     hasReferences: true,
-    references: ["references/architecture-patterns.md"],
+    references: ["references/design-checks.md"],
     examplePrompt: "Review the proposed bounded context boundary and service lifetime registrations for the new payment subsystem."
   },
   {
@@ -83,7 +83,7 @@ window.SKILLS_DATA = [
     whenToUse: "Use for features, enhancements, fixes after diagnosis, and requested refactoring adhering to repository idioms.",
     tags: ["csharp", "dotnet", "clean-code", "implementation"],
     hasReferences: true,
-    references: ["references/idiomatic-csharp.md"],
+    references: ["references/runtime-safety.md"],
     examplePrompt: "Implement the OrderDiscountCalculator service using modern C# 12 patterns and dependency injection."
   },
   {
@@ -138,8 +138,8 @@ window.SKILLS_DATA = [
     description: "Preserve and evolve ASP.NET Core API contracts safely without unexpected breaks.",
     whenToUse: "Use when changing routes, verbs, headers, parameters, DTOs, JSON serialization, status/errors, enums, auth, or public interfaces.",
     tags: ["breaking-changes", "backward-compatibility", "dto", "contracts"],
-    hasReferences: false,
-    references: [],
+    hasReferences: true,
+    references: ["references/contract-checks.md"],
     examplePrompt: "Verify if renaming CustomerStatus enum in the outgoing response breaks existing JSON deserializers."
   },
   {
@@ -167,7 +167,7 @@ window.SKILLS_DATA = [
     whenToUse: "Use when adding or changing exception paths, cancellation token propagation, or centralized ProblemDetails handlers.",
     tags: ["exceptions", "cancellation", "problemdetails", "resilience"],
     hasReferences: true,
-    references: ["references/api-boundaries.md"],
+    references: ["references/customer-facing-api.md"],
     examplePrompt: "Implement centralized ProblemDetails exception handling for DomainException and OperationCanceledException."
   },
   {
@@ -353,6 +353,20 @@ window.SKILLS_DATA = [
     examplePrompt: "Review this existing Pub/Sub retry policy for duplicate deliveries, bounded attempts, and transient failures."
   },
   {
+    id: "fault-tolerance",
+    name: "fault-tolerance",
+    category: "resilience",
+    categoryName: "Resilience & Security",
+    icon: "🛟",
+    badge: "Reliability",
+    description: "Keep a .NET system working or degrading safely when Redis, a database, an API, or a broker fails.",
+    whenToUse: "Use when a dependency outage or timeout must not break the system: fallbacks, graceful degradation, timeouts, circuit breakers, bulkheads, and fail-open versus fail-closed decisions. Retries stay with retry-resilience.",
+    tags: ["fault-tolerance", "fallback", "circuit-breaker", "timeouts", "degradation"],
+    hasReferences: true,
+    references: ["references/dependency-failure-patterns.md"],
+    examplePrompt: "If Redis times out, make this endpoint fall back to the database within a bounded time without overloading it, and add failure-injection tests."
+  },
+  {
     id: "dotnet-security",
     name: "dotnet-security",
     category: "resilience",
@@ -436,10 +450,10 @@ window.SKILLS_DATA = [
     references: [],
     examplePrompt: "Stage only the modified UserService.cs and its unit test, check for whitespace errors, and prepare a concise commit."
   },
-  {"id": "integration-testing-dotnet", "name": "integration-testing-dotnet", "category": "quality", "categoryName": "Quality, Testing & Review", "icon": "⚙️", "badge": "Production", "description": "Test HTTP and persistence boundaries with isolated, representative dependencies.", "whenToUse": "Test HTTP and persistence boundaries with isolated, representative dependencies.", "tags": ["dotnet", "production"], "hasReferences": false, "references": [], "examplePrompt": "Create integration tests for the order endpoint and its database."},
-  {"id": "http-client-integrations", "name": "http-client-integrations", "category": "implementation", "categoryName": "Implementation", "icon": "⚙️", "badge": "Production", "description": "Implement safe, bounded outbound HTTP integrations.", "whenToUse": "Implement safe, bounded outbound HTTP integrations.", "tags": ["dotnet", "production"], "hasReferences": false, "references": [], "examplePrompt": "Review this HttpClient integration for cancellation and unsafe retries."},
-  {"id": "observability-dotnet", "name": "observability-dotnet", "category": "implementation", "categoryName": "Implementation", "icon": "⚙️", "badge": "Production", "description": "Design traces, metrics and safe operational signals.", "whenToUse": "Design traces, metrics and safe operational signals.", "tags": ["dotnet", "production"], "hasReferences": false, "references": [], "examplePrompt": "Review trace propagation and metric cardinality for this service."},
-  {"id": "performance-diagnostics-dotnet", "name": "performance-diagnostics-dotnet", "category": "incident", "categoryName": "Incident Response & Git", "icon": "⚙️", "badge": "Production", "description": "Investigate measured performance issues with bounded diagnostics.", "whenToUse": "Investigate measured performance issues with bounded diagnostics.", "tags": ["dotnet", "production"], "hasReferences": false, "references": [], "examplePrompt": "Investigate thread-pool starvation using available diagnostics."},
-  {"id": "background-services-dotnet", "name": "background-services-dotnet", "category": "implementation", "categoryName": "Implementation", "icon": "⚙️", "badge": "Production", "description": "Design bounded, recoverable .NET background workers.", "whenToUse": "Design bounded, recoverable .NET background workers.", "tags": ["dotnet", "production"], "hasReferences": false, "references": [], "examplePrompt": "Review worker shutdown, dependency scopes and backpressure."},
-  {"id": "deployment-readiness-dotnet", "name": "deployment-readiness-dotnet", "category": "incident", "categoryName": "Incident Response & Git", "icon": "⚙️", "badge": "Production", "description": "Assess rollout, readiness, runtime compatibility and recovery.", "whenToUse": "Assess rollout, readiness, runtime compatibility and recovery.", "tags": ["dotnet", "production"], "hasReferences": false, "references": [], "examplePrompt": "Assess deployment readiness for this .NET service."}
+  {"id": "integration-testing-dotnet", "name": "integration-testing-dotnet", "category": "quality", "categoryName": "Quality, Testing & Review", "icon": "⚙️", "badge": "Production", "description": "Test HTTP and persistence boundaries with isolated, representative dependencies.", "whenToUse": "Test HTTP and persistence boundaries with isolated, representative dependencies.", "tags": ["dotnet", "production"], "hasReferences": true, "references": ["references/test-host-patterns.md"], "examplePrompt": "Create integration tests for the order endpoint and its database."},
+  {"id": "http-client-integrations", "name": "http-client-integrations", "category": "implementation", "categoryName": "Implementation", "icon": "⚙️", "badge": "Production", "description": "Implement safe, bounded outbound HTTP integrations.", "whenToUse": "Implement safe, bounded outbound HTTP integrations.", "tags": ["dotnet", "production"], "hasReferences": true, "references": ["references/client-checklist.md"], "examplePrompt": "Review this HttpClient integration for cancellation and unsafe retries."},
+  {"id": "observability-dotnet", "name": "observability-dotnet", "category": "implementation", "categoryName": "Implementation", "icon": "⚙️", "badge": "Production", "description": "Design traces, metrics and safe operational signals.", "whenToUse": "Design traces, metrics and safe operational signals.", "tags": ["dotnet", "production"], "hasReferences": true, "references": ["references/signals.md"], "examplePrompt": "Review trace propagation and metric cardinality for this service."},
+  {"id": "performance-diagnostics-dotnet", "name": "performance-diagnostics-dotnet", "category": "incident", "categoryName": "Incident Response & Git", "icon": "⚙️", "badge": "Production", "description": "Investigate measured performance issues with bounded diagnostics.", "whenToUse": "Investigate measured performance issues with bounded diagnostics.", "tags": ["dotnet", "production"], "hasReferences": true, "references": ["references/measurement-playbook.md"], "examplePrompt": "Investigate thread-pool starvation using available diagnostics."},
+  {"id": "background-services-dotnet", "name": "background-services-dotnet", "category": "implementation", "categoryName": "Implementation", "icon": "⚙️", "badge": "Production", "description": "Design bounded, recoverable .NET background workers.", "whenToUse": "Design bounded, recoverable .NET background workers.", "tags": ["dotnet", "production"], "hasReferences": true, "references": ["references/worker-patterns.md"], "examplePrompt": "Review worker shutdown, dependency scopes and backpressure."},
+  {"id": "deployment-readiness-dotnet", "name": "deployment-readiness-dotnet", "category": "incident", "categoryName": "Incident Response & Git", "icon": "⚙️", "badge": "Production", "description": "Assess rollout, readiness, runtime compatibility and recovery.", "whenToUse": "Assess rollout, readiness, runtime compatibility and recovery.", "tags": ["dotnet", "production"], "hasReferences": true, "references": ["references/health-and-rollout.md"], "examplePrompt": "Assess deployment readiness for this .NET service."}
 ];

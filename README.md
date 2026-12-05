@@ -93,7 +93,7 @@ flowchart TD
     subgraph References ["3. Progressive Disclosure (On Demand Only)"]
         S1 -->|Cloud / Complex Task| R1["references/client-patterns.md"]
         S1 -->|Relational Database| R2["references/postgresql.md OR oracle.md"]
-        S1 -->|HTTP Error Boundaries| R3["references/api-boundaries.md"]
+        S1 -->|HTTP Error Boundaries| R3["references/customer-facing-api.md"]
     end
 ```
 
@@ -103,7 +103,13 @@ This layout ensures an ordinary controller edit does not saturate the agent's co
 
 ## Quick Start
 
-Choose the smallest command that matches how you work. Copy mode is the recommended default because it is portable and easy to inspect.
+Run the installer in a terminal and answer two questions — which agents, and global or this project:
+
+```sh
+npx dotnet-production-agent-skills install
+```
+
+Passing `--target`, `--scope`, `--project`, `--yes` or `--json` (or running without a terminal, as in CI) skips the questions. Otherwise choose the smallest command that matches how you work. Copy mode is the recommended default because it is portable and easy to inspect.
 
 ```sh
 # Recommended: install for supported agents on this machine
@@ -181,7 +187,7 @@ The catalog is grouped by task so agents can load only the guidance relevant to 
 | Skill | Focus & Trigger | Progressive References |
 | :--- | :--- | :--- |
 | [`aspnet-core-api-development`](skills/aspnet-core-api-development/SKILL.md) | Build thin controllers/minimal APIs with validation, structured responses, and complete OpenAPI specs. | — |
-| [`api-contract-safety`](skills/api-contract-safety/SKILL.md) | Guard HTTP contracts against unintended breaking changes across routes, payloads, error formats, and headers. | — |
+| [`api-contract-safety`](skills/api-contract-safety/SKILL.md) | Guard HTTP contracts against unintended breaking changes across routes, payloads, error formats, and headers. | [contract-checks](skills/api-contract-safety/references/contract-checks.md) |
 | [`api-endpoint-deprecation`](skills/api-endpoint-deprecation/SKILL.md) | Execute formal multi-stage API deprecation, migration windows, consumer verification, and safe retirement. | — |
 | [`exception-handling`](skills/exception-handling/SKILL.md) | Establish clear recovery, translation, cancellation, and logging boundaries across .NET application tiers. | [customer-facing-api](skills/exception-handling/references/customer-facing-api.md) |
 
@@ -191,7 +197,7 @@ The catalog is grouped by task so agents can load only the guidance relevant to 
 | :--- | :--- | :--- |
 | [`code-quality`](skills/code-quality/SKILL.md) | Apply Clean-as-You-Code principles, Roslyn analyzers, and Sonar expectations to new/modified code. | — |
 | [`unit-testing`](skills/unit-testing/SKILL.md) | Cover changed business behavior with meaningful tests and follow repository coverage policy. | — |
-| [`integration-testing-dotnet`](skills/integration-testing-dotnet/SKILL.md) | Test HTTP boundaries and persistence integrations with isolated dependencies and realistic provider behavior. | — |
+| [`integration-testing-dotnet`](skills/integration-testing-dotnet/SKILL.md) | Test HTTP boundaries and persistence integrations with isolated dependencies and realistic provider behavior. | [test-host-patterns](skills/integration-testing-dotnet/references/test-host-patterns.md) |
 | [`code-review`](skills/code-review/SKILL.md) | Review diffs rigorously for correctness, security, concurrency, performance, and regression risks. | — |
 | [`targeted-validation`](skills/targeted-validation/SKILL.md) | Run proportionate verification (from single-test execution to full suite runs) aligned with change risk. | — |
 | [`diff-review`](skills/diff-review/SKILL.md) | Perform a final pre-commit audit of working tree diffs for accidental mutations, formatting drift, and secrets. | — |
@@ -213,8 +219,9 @@ The catalog is grouped by task so agents can load only the guidance relevant to 
 | :--- | :--- | :--- |
 | [`distributed-workflows`](skills/distributed-workflows/SKILL.md) | Build idempotent consumers, handle partial failures, manage distributed retries, and design background workers. | — |
 | [`retry-resilience`](skills/retry-resilience/SKILL.md) | Add explicitly requested retries or review existing transient failure policies; avoid automatic retries. | — |
-| [`http-client-integrations`](skills/http-client-integrations/SKILL.md) | Build and review outbound HTTP clients with safe lifetimes, timeouts, and resource handling. | — |
-| [`background-services-dotnet`](skills/background-services-dotnet/SKILL.md) | Build bounded hosted workers with scoped dependencies and graceful shutdown. | — |
+| [`fault-tolerance`](skills/fault-tolerance/SKILL.md) | Decide how the system degrades or fails when Redis, databases, APIs, or brokers time out: fallbacks, timeouts, circuit breakers, bulkheads, fail-open vs fail-closed. | [dependency-failure-patterns](skills/fault-tolerance/references/dependency-failure-patterns.md) |
+| [`http-client-integrations`](skills/http-client-integrations/SKILL.md) | Build and review outbound HTTP clients with safe lifetimes, timeouts, and resource handling. | [client-checklist](skills/http-client-integrations/references/client-checklist.md) |
+| [`background-services-dotnet`](skills/background-services-dotnet/SKILL.md) | Build bounded hosted workers with scoped dependencies and graceful shutdown. | [worker-patterns](skills/background-services-dotnet/references/worker-patterns.md) |
 | [`dotnet-security`](skills/dotnet-security/SKILL.md) | Threat-model .NET boundaries, protect against SSRF/XSS/SQLi, enforce authorization, and handle secrets safely. | — |
 | [`production-logging`](skills/production-logging/SKILL.md) | Produce structured, high-signal, sensitive-data-masked, and cost-efficient Serilog/ILogger production logs. | — |
 
@@ -224,9 +231,9 @@ The catalog is grouped by task so agents can load only the guidance relevant to 
 | :--- | :--- | :--- |
 | [`bug-investigation`](skills/bug-investigation/SKILL.md) | Isolate symptoms to an empirical root cause before proposing or writing code modifications. | — |
 | [`production-debugging`](skills/production-debugging/SKILL.md) | Diagnose production failures from telemetry, dumps, traces, and metrics without mutating live state. | — |
-| [`observability-dotnet`](skills/observability-dotnet/SKILL.md) | Design traces, metrics, propagation, sampling, and useful operational signals. | — |
-| [`performance-diagnostics-dotnet`](skills/performance-diagnostics-dotnet/SKILL.md) | Measure and diagnose .NET performance using bounded evidence collection. | — |
-| [`deployment-readiness-dotnet`](skills/deployment-readiness-dotnet/SKILL.md) | Assess deployment compatibility, health, rollout, and rollback readiness. | — |
+| [`observability-dotnet`](skills/observability-dotnet/SKILL.md) | Design traces, metrics, propagation, sampling, and useful operational signals. | [signals](skills/observability-dotnet/references/signals.md) |
+| [`performance-diagnostics-dotnet`](skills/performance-diagnostics-dotnet/SKILL.md) | Measure and diagnose .NET performance using bounded evidence collection. | [measurement-playbook](skills/performance-diagnostics-dotnet/references/measurement-playbook.md) |
+| [`deployment-readiness-dotnet`](skills/deployment-readiness-dotnet/SKILL.md) | Assess deployment compatibility, health, rollout, and rollback readiness. | [health-and-rollout](skills/deployment-readiness-dotnet/references/health-and-rollout.md) |
 | [`production-hotfix`](skills/production-hotfix/SKILL.md) | Formulate and validate emergency incident hotfixes with minimal blast radius and rapid evidence-based testing. | — |
 | [`git-workflow`](skills/git-workflow/SKILL.md) | Carry out requested branch, commit, and push operations using efficient batch commands and clean Git hygiene. | — |
 
@@ -298,7 +305,28 @@ External consumers are never assumed absent just because no internal repository 
 
 The CLI installs and manages guidance; it does not route prompts or load every skill for every task. Clear skill descriptions help the coding agent select relevant knowledge. Universal rules belong in repository instructions. Command blocking belongs in host-supported hooks. Project installs now configure native hooks for every supported coding agent using one shared, dependency-free guard script. The installer manages its own hook entries; review the proposed changes with `--dry-run`.
 
-The guard checks common forms of force-push, destructive Git operations, broad recursive deletion, and access to some credential-bearing files. These checks are best effort: shell syntax, alternative tools, host payloads, and unsupported operations can evade them, and matching can also block a benign command. They are not a sandbox or a complete security boundary. Use host permissions, sandboxing, least-privilege access, and server-side checks for stronger enforcement. Host configuration is written to `.codex/hooks.json`, `.github/hooks/dotnet-production-agent-skills.json`, `.claude/settings.json`, `.cursor/hooks.json`, or `.agents/hooks.json` for Antigravity.
+The guard parses each command (quotes, `;`/`&&`/`|` chains, heredocs, `$(...)`, `sudo`/`env` wrappers and `sh -c`/`eval`) and judges it by arguments rather than raw text, so `git commit -m "explain git reset --hard"` is allowed while `sudo git push origin +main` is not.
+
+| Operation | Decision |
+| :--- | :--- |
+| Force push, `--delete`, or `+refspec` to a protected branch (`main`, `master`, `develop`, `release/*`, `hotfix/*`, …) | **Denied** |
+| `--force-with-lease` to any other branch (the normal post-rebase push) | Allowed |
+| Plain `--force` / `-f` / `+branch` to another branch | **Asks** for approval (Claude Code, Cursor); denied on hosts that cannot prompt |
+| `git reset --hard`, `git clean -f`, `git branch -D` | **Asks** (Claude Code, Cursor); denied elsewhere |
+| Recursive deletion of `/`, `~`, `$HOME` or top-level system directories | Denied |
+| Reading `.env*` (except examples), private keys, `*.pem`/`*.pfx`, `secrets.json` | Denied |
+| Co-author trailers, AI footers, or an AI `--author` in commits and PRs | Denied |
+
+To allow force pushes you accept, a human can add `.agent-guardrails/policy.json` (found by searching upward from the working directory):
+
+```json
+{
+  "protectedBranches": ["staging"],
+  "allowForcePush": ["feature/*", "dependabot/*"]
+}
+```
+
+`allowForcePush` takes precedence over the default protected list. The guard fails closed: invalid input or an internal error blocks the call instead of silently disabling the guard. The checks remain best effort: shell aliases, scripts, other tools and host payload differences can evade them, and Node.js must be available to the host. They are not a sandbox or a complete security boundary; use host permissions, sandboxing, least-privilege access, and server-side checks (branch protection) for stronger enforcement. Claude Code resolves the guard through `$CLAUDE_PROJECT_DIR`, so it still loads after the agent changes directory. Host configuration is written to `.codex/hooks.json`, `.github/hooks/dotnet-production-agent-skills.json`, `.claude/settings.json`, `.cursor/hooks.json`, or `.agents/hooks.json` for Antigravity.
 
 Project hooks are configured on project-scope installation; user-scope skill installs do not add them. Hosts may require trust, enablement, a supported version, and a working Node.js executable. Confirm activation using the host's hook diagnostics. `doctor` inspects installed configuration and script contents; it does not prove that a host executed the hook. Host timeout and error behavior differ. Avoid logging hook inputs because they may contain secrets.
 
@@ -306,110 +334,13 @@ The separate Git `commit-msg` hook is opt-in. Local Git hooks can be bypassed an
 
 ### Reject co-author trailers with Git
 
-Claude Code installations (`--target claude` or `--target all`) now disable the host's built-in commit, PR, and session-link attribution in `.claude/settings.json` for project scope or `~/.claude/settings.json` for user scope. Both `install` and `update` set `attribution.commit` and `attribution.pr` to empty strings, `attribution.sessionUrl` to `false`, and the legacy `includeCoAuthoredBy` to `false`, preserving unrelated settings. `doctor` reports attribution settings that need repair. These preferences remain disabled after uninstall; restore them manually if desired. See [Claude Code attribution settings](https://code.claude.com/docs/en/settings-reference#attribution).
+Agents must never add `Co-authored-by:` trailers, "Generated with…" footers, or any other AI attribution to commits or pull requests. Three layers enforce this:
 
-For an existing installation, run the following from this checkout to apply the fix immediately (the repository change must be published before an npm version includes it):
+1. **Claude Code settings** — `install` and `update` disable Claude's built-in commit/PR attribution (`attribution.commit`, `attribution.pr`, `attribution.sessionUrl`, legacy `includeCoAuthoredBy`) in `~/.claude/settings.json` (user scope) or `.claude/settings.json` (project scope), preserving unrelated settings. Pass `--keep-claude-attribution` to leave these settings alone. They stay disabled after uninstall; `doctor` reports regressions and `update` repairs them.
+2. **Project command guard** — rejects `git commit` and `gh pr create/edit` commands that contain co-author trailers, AI generated-by/assisted-by footers, or an AI `--author`/`--trailer`. It returns corrective feedback to the agent.
+3. **Optional Git `commit-msg` hook** — validates the final message (including `-F` files and templates) regardless of which tool runs Git: `npx dotnet-production-agent-skills git-hook`.
 
-```bash
-npm ci
-npm run build
-node dist/src/cli.js update --target claude
-node dist/src/cli.js update --target claude --scope project
-```
-
-Project command guards also reject common `git commit` and `gh pr create/edit` commands containing co-author tags, including inline messages, trailers, and heredocs. They return corrective feedback to the agent. File-based messages and shell indirection still require the final-message Git hook below. Restart Claude Code after updating; higher-precedence local or managed settings can override the installed preferences.
-
-The optional Git `commit-msg` hook rejects commits containing a `Co-authored-by:` line, regardless of which agent or developer runs Git. It checks the final message, including messages supplied through `-m`, `-F`, templates, and `--trailer`. The comparison is case-insensitive and blocks human co-author trailers too. A rejected commit is not created, and the hook does not rewrite its message.
-
-#### 1. Install once per repository
-
-Requires Git and Node.js 18 or later. Node.js must remain available on the PATH used by your terminal or IDE when it runs Git.
-
-After **v0.3.3 is published**, run from your repository root:
-
-```sh
-npx dotnet-production-agent-skills@0.3.3 git-hook
-```
-
-Preview first, or select a repository explicitly:
-
-```sh
-npx dotnet-production-agent-skills@0.3.3 git-hook --dry-run
-npx dotnet-production-agent-skills@0.3.3 git-hook --project "/path/to/repository"
-```
-
-For Windows Command Prompt, use your Windows project path:
-
-```bat
-npx dotnet-production-agent-skills@0.3.3 git-hook --project "C:\Projects\MyApi"
-```
-
-The command prints the installed hook path. It respects `core.hooksPath` and linked worktrees without changing Git configuration. If your configured hooks directory is shared between repositories, the installed hook applies wherever that directory is used. Re-running the command verifies an identical installed hook. A different existing hook is preserved, even with `--force`.
-
-This is a separate opt-in: `install`, `update`, and `uninstall` for agent skills do not install, update, or remove this Git hook. Each developer or agent checkout needs its own setup; cloning a repository does not automatically activate local Git hooks.
-
-#### 2. Commit normally
-
-No extra flag or agent prompt is needed. When a message contains a co-author trailer, Git exits with an error:
-
-```text
-Commit rejected: Co-authored-by trailers are forbidden. Remove the attribution and retry; do not bypass the hook.
-```
-
-Remove the trailer from the proposed message and run the commit again. For agents, instruct them to correct the message and retry normally. Do not use `--no-verify` to work around the rejection.
-
-#### 3. Check the hook without creating a commit
-
-From your repository root, find the active hook path:
-
-```sh
-git rev-parse --git-path hooks/commit-msg
-```
-
-Create a temporary file named `hook-test-message.txt` containing:
-
-```text
-Test the authorship policy
-
-Co-authored-by: Example Agent <agent@example.invalid>
-```
-
-Run the following, replacing the first quoted path with the path printed by Git:
-
-```sh
-node "<active-hook-path>" hook-test-message.txt
-```
-
-Expect the rejection message and exit code **1**. Remove the co-author line and run it again; expect no output and exit code **0**. Delete the temporary test file afterward. This check creates no commits.
-
-#### Existing hooks and hook managers
-
-If installation reports `Existing commit-msg hook preserved`, keep your existing hook. Copy the packaged [commit-message check](hooks/commit-msg) to a stable project path, for example `.githooks/no-coauthors.cjs`, and invoke it from your existing commit-message hook before that hook returns success.
-
-For a shell-based hook or Husky commit-message hook, the integration line is:
-
-```sh
-node .githooks/no-coauthors.cjs "$1" || exit $?
-```
-
-Pass Git's original message-file argument and propagate a nonzero exit code. Keep all existing checks; do not replace the hook manager's configuration or reference a temporary npm-cache path.
-
-#### Troubleshooting and removal
-
-| Symptom | What to check |
-| :--- | :--- |
-| `git-hook` is an unknown command | Confirm v0.3.3 has been published and use the version-pinned command above. |
-| Git says this is not a repository | Run inside a Git working tree or provide `--project`. |
-| Node is unavailable when committing | Ensure the IDE/Git process can resolve Node.js on its PATH. A terminal and an IDE can have different environments. |
-| Existing hook conflict | Use the manual integration above. The installer deliberately does not replace existing hooks. |
-| The hook appears inactive | Inspect the path returned by `git rev-parse --git-path hooks/commit-msg`. Check that it is executable on POSIX, that no per-command hook-path override is in use, and that the commit is made through local Git. |
-| A new package version contains a hook update | The installed hook is a copy. Review the new check and update your managed integration manually; the installer preserves differing existing files. |
-
-To remove a standalone installation, locate the active hook with `git rev-parse --git-path hooks/commit-msg` and inspect it. Delete only the hook bearing the `dotnet-production-agent-skills: reject co-author attribution` marker if it is still the standalone check you installed. For a hook-manager integration, remove only the added invocation and its copied check. Preserve unrelated hooks and Git configuration.
-
-#### Enforcement limits
-
-The hook checks co-author trailer lines in local Git commits. AI signatures, generated-by footers, and PR titles/descriptions remain covered by agent instructions. GitHub/API-created commits do not run local Git hooks. Local hooks can also be bypassed with `--no-verify` or disabled through Git configuration. For merge enforcement, add a server-side PR check and require it in branch protection. See the [Git hook documentation](https://git-scm.com/docs/githooks#_commit_msg).
+Local hooks can be bypassed (`--no-verify`) and do not cover API-created commits; add a server-side PR check for strict enforcement. See the full [Git hook guide](docs/git-hook.md) for setup, hook-manager integration, verification, and troubleshooting.
 
 ### Terminal recovery and managed Copilot instructions
 
@@ -453,6 +384,7 @@ Commands:
 | `--force`         | Overwrite conflict files after moving originals to backup | `false` |
 | `--yes`           | Bypass confirmation prompts (required for non-interactive force) | `false` |
 | `--json`          | Format output as JSON (supported on `list` and `doctor`) | `false` |
+| `--keep-claude-attribution` | Leave Claude Code's commit/PR attribution settings untouched | `false` |
 
 ### Installation Targets & Paths
 

@@ -421,7 +421,7 @@ test("guardrail blocks destructive commands and sensitive files for every host",
     ["codex", { tool_name: "Bash", tool_input: { command: "git push --force origin main" } }],
     ["copilot", { toolName: "bash", toolArgs: { command: "git reset --hard" } }],
     ["claude", { tool_name: "Read", tool_input: { file_path: "/repo/.env" } }],
-    ["cursor", { tool_name: "Shell", tool_input: { command: "git clean -fd" } }],
+    ["cursor", { tool_name: "Shell", tool_input: { command: "cat .env" } }],
     ["antigravity", { toolCall: { name: "run_command", args: { CommandLine: "rm -rf /" } } }],
   ] as const;
   for (const [host, payload] of cases) {
@@ -504,4 +504,31 @@ test("copilot hook installation retains existing custom entries", async () => {
   assert.match(await readFile(config, "utf8"), /team-check/);
   assert.equal(runAt(home, project, "uninstall", "--target", "copilot", "--project", project).status, 0);
   assert.match(await readFile(config, "utf8"), /team-check/);
+});
+
+test("Claude project hook resolves the guard from the project root and migrates the old relative command", async () => {
+  const home = await mkdtemp(path.join(tmpdir(), "claude-hook-home-"));
+  const project = await mkdtemp(path.join(tmpdir(), "claude-hook-project-"));
+  const settings = path.join(project, ".claude", "settings.json");
+  await mkdir(path.dirname(settings), { recursive: true });
+  await writeFile(settings, JSON.stringify({ hooks: { PreToolUse: [
+    { matcher: "Bash", hooks: [{ type: "command", command: "echo mine" }] },
+    { matcher: "Bash|PowerShell|Read|Write|Edit", hooks: [{ type: "command", command: "node .agent-guardrails/guard.mjs claude", timeout: 10 }] },
+  ] } }));
+  const result = runAt(home, project, "install", "--target", "claude", "--scope", "project");
+  assert.equal(result.status, 0, result.stderr);
+  const raw = await readFile(settings, "utf8");
+  assert.doesNotMatch(raw, /"node \.agent-guardrails/);
+  assert.equal((raw.match(/guard\.mjs/g) ?? []).length, 1, "the old entry must be replaced, not duplicated");
+  assert.match(raw, /node \\"\$CLAUDE_PROJECT_DIR\/\.agent-guardrails\/guard\.mjs\\" claude/);
+  assert.match(raw, /echo mine/);
+  assert.equal(runAt(home, project, "doctor", "--target", "claude", "--scope", "project").status, 0);
+});
+
+test("--keep-claude-attribution leaves Claude attribution settings untouched", async () => {
+  const home = await mkdtemp(path.join(tmpdir(), "claude-keep-home-"));
+  const result = run(home, "install", "--target", "claude", "--keep-claude-attribution");
+  assert.equal(result.status, 0, result.stderr);
+  await assert.rejects(readFile(path.join(home, ".claude", "settings.json"), "utf8"));
+  assert.doesNotMatch(result.stdout, /Claude attribution settings/);
 });

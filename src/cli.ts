@@ -20,9 +20,10 @@ import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { createInterface } from "node:readline/promises";
 import { changeInstructions, inspectInstructions } from "./copilot/instructions.js";
-import { changeHooks, configureClaudeAttribution, hookTargets, inspectClaudeAttribution, inspectHooks, removeSharedHookScript, type HookState } from "./hooks.js";
+import { changeHooks, configureClaudeAttribution, hookTargets, inspectClaudeAttribution, inspectHooks, removeSharedHookScript, type HookOptions, type HookState } from "./hooks.js";
 import { validateSkills } from "./skills/validation.js";
 import { installGitHook } from "./git-hook.js";
+import { ask, intro, note, outro, style, WizardCancelled } from "./wizard.js";
 
 type Command = "install" | "update" | "list" | "doctor" | "uninstall" | "git-hook";
 type Target = "all" | "shared" | "codex" | "copilot" | "claude" | "cursor" | "antigravity";
@@ -41,6 +42,10 @@ interface Options {
   yes: boolean;
   json: boolean;
   help?: boolean;
+  /** Keep Claude Code's own commit/PR attribution instead of disabling it. */
+  keepClaudeAttribution?: boolean;
+  /** True when --target, --scope, or --project was given, so no questions are needed. */
+  explicit?: boolean;
 }
 
 interface SkillRecord {
@@ -93,6 +98,7 @@ Options:
   --force                                            Permit replacement/removal of conflicts
   --yes                                              Confirm --force non-interactively
   --json                                             JSON output for list/doctor
+  --keep-claude-attribution                          Leave Claude Code's commit/PR attribution settings alone
   -h, --help                                         Show help
 
 For --target all, one shared .agents/skills installation serves compatible agents,
@@ -133,11 +139,13 @@ function parseArgs(argv: readonly string[]): { command: string | undefined; opti
     else if (argument === "--force") options.force = true;
     else if (argument === "--yes") options.yes = true;
     else if (argument === "--json") options.json = true;
+    else if (argument === "--keep-claude-attribution") options.keepClaudeAttribution = true;
     else if (argument === "-h" || argument === "--help") options.help = true;
     else throw new Error(`unknown option: ${argument}`);
     if (["--target", "--scope", "--project", "--mode"].includes(argument)) index += 1;
   }
 
+  options.explicit = argv.some((argument) => ["--target", "--scope", "--project"].includes(argument));
   if (projectSpecified) options.scope = "project";
   options.project = path.resolve(options.project);
   if (!SUPPORTED_TARGETS.has(options.target)) throw new Error(`unsupported target: ${options.target}`);
@@ -282,125 +290,130 @@ interface InstallPlan {
   retirements: { name: string; state: State }[];
 }
 
-async function installOrUpdate(options: Options, command: "install" | "update"): Promise<void> {
-  const skills = await packagedSkills();
+const includes = (options: Options, ...agents: Target[]): boolean => options.target === "all" || agents.includes(options.target);
+const managesCopilotInstructions = (options: Options): boolean => options.scope === "project" && includes(options, "copilot");
+const managesUserClaudeSettings = (options: Options): boolean => options.scope === "user" && includes(options, "claude") && !options.keepClaudeAttribution;
+const hookOptions = (options: Options): HookOptions => ({ keepClaudeAttribution: options.keepClaudeAttribution === true });
+const printAction = (action: string, label: string, dryRun: boolean): void =>
+  console.log(`${action === "skip" ? "skip" : dryRun ? `would ${action}` : action} ${label}`);
+
+async function packageVersion(): Promise<string> {
+  return (JSON.parse(await readFile(path.join(PACKAGE_ROOT, "package.json"), "utf8")) as { version: string }).version;
+}
+
+/** Fail before touching anything if a prerequisite is invalid or an existing config is unreadable. */
+async function preflight(options: Options): Promise<void> {
   const validationErrors = await validateCanonical();
   if (validationErrors.length) throw new Error(`invalid packaged skills: ${validationErrors.join("; ")}`);
-  if (options.scope === "user" && (options.target === "claude" || options.target === "all")) {
-    await configureClaudeAttribution(homedir(), true);
-  }
-  if ((options.target === "copilot" || options.target === "all") && options.scope === "project") {
+  if (managesUserClaudeSettings(options)) await configureClaudeAttribution(homedir(), true);
+  if (managesCopilotInstructions(options)) {
     const instructions = await inspectInstructions(options.project);
     if (instructions.state === "malformed") throw new Error(`malformed managed Copilot instructions: ${instructions.path}`);
   }
   if (options.scope === "project") {
-    await Promise.all(hookTargets(options.target).map((target) => inspectHooks(options.project, PACKAGE_ROOT, target)));
-    await Promise.all(hookTargets(options.target).map((target) => changeHooks(options.project, PACKAGE_ROOT, target, "install", true)));
+    const targets = hookTargets(options.target);
+    await Promise.all(targets.map((target) => inspectHooks(options.project, PACKAGE_ROOT, target, hookOptions(options))));
+    await Promise.all(targets.map((target) => changeHooks(options.project, PACKAGE_ROOT, target, "install", true, hookOptions(options))));
   }
-  const packaged = new Set(skills);
-  const packageJson = JSON.parse(await readFile(path.join(PACKAGE_ROOT, "package.json"), "utf8")) as { version: string };
-  const destinationPlans: InstallPlan[] = [];
-  const digests = new Map(await Promise.all(skills.map(async (name) => [name, await digestDirectory(path.join(SKILLS_ROOT, name))] as const)));
+}
 
+async function planInstall(options: Options, command: "install" | "update", skills: string[]): Promise<InstallPlan[]> {
+  const packaged = new Set(skills);
+  const digests = new Map(await Promise.all(skills.map(async (name) => [name, await digestDirectory(path.join(SKILLS_ROOT, name))] as const)));
+  const plans: InstallPlan[] = [];
   for (const destination of destinations(options)) {
     const manifest = await readManifest(destination.directory);
-    const plans: InstallPlan["skills"] = [];
+    const planned: InstallPlan["skills"] = [];
     for (const name of skills) {
       const state = await currentState(destination.directory, name, manifest.skills[name]);
       const digest = digests.get(name)!;
       const action = state.state === "missing" ? "install" : state.state === "unchanged"
         ? manifest.skills[name]?.digest === digest && manifest.skills[name]?.mode === options.mode ? "skip" : "replace"
         : "conflict";
-      plans.push({ name, state, action, digest });
+      planned.push({ name, state, action, digest });
     }
-
-    const retirements: { name: string; state: State }[] = [];
+    const retirements: InstallPlan["retirements"] = [];
     if (command === "update") {
       for (const [name, record] of Object.entries(manifest.skills)) {
         if (!packaged.has(name)) retirements.push({ name, state: await currentState(destination.directory, name, record) });
       }
     }
-
-    destinationPlans.push({ destination, manifest, skills: plans, retirements });
+    plans.push({ destination, manifest, skills: planned, retirements });
   }
+  return plans;
+}
 
-  const conflicts = destinationPlans.flatMap((plan) => [
-    ...plan.skills.filter((skill) => skill.action === "conflict"),
-    ...plan.retirements.filter((retirement) => retirement.state.state === "modified"),
-  ]);
-  if (conflicts.length > 0 && !options.force) {
-    conflicts.forEach((plan) => console.error(`conflict   ${plan.state.installedPath}`));
-    throw new Error("existing or locally modified skills were not overwritten; review them or use --force");
-  }
-  await confirmForce(conflicts, options);
-
-  for (const { destination, manifest, skills: plans, retirements } of destinationPlans) {
-    if (!options.dryRun) await mkdir(destination.directory, { recursive: true });
-
-    for (const plan of plans) {
-      if (plan.action === "skip") {
-        console.log(`skip       ${plan.state.installedPath}`);
-        continue;
-      }
-      const source = path.join(SKILLS_ROOT, plan.name);
-      const target = plan.state.installedPath;
-      if (plan.action !== "install") {
-        console.log(`${options.dryRun ? "would replace" : "replace"}  ${target}`);
-        if (!options.dryRun) {
-          if (plan.action === "conflict") {
-            const backup = await moveToBackup(destination.directory, plan.name, target);
-            console.log(`backup     ${backup}`);
-          } else await rm(target, { recursive: true, force: true });
-        }
-      } else console.log(`${options.dryRun ? "would install" : "install"}  ${target}`);
-
+async function applyPlan(plan: InstallPlan, options: Options, version: string): Promise<void> {
+  const { destination, manifest } = plan;
+  if (!options.dryRun) await mkdir(destination.directory, { recursive: true });
+  for (const skill of plan.skills) {
+    if (skill.action === "skip") {
+      console.log(`skip       ${skill.state.installedPath}`);
+      continue;
+    }
+    const source = path.join(SKILLS_ROOT, skill.name);
+    const target = skill.state.installedPath;
+    if (skill.action === "install") console.log(`${options.dryRun ? "would install" : "install"}  ${target}`);
+    else {
+      console.log(`${options.dryRun ? "would replace" : "replace"}  ${target}`);
       if (!options.dryRun) {
-        if (options.mode === "link") await symlink(source, target, process.platform === "win32" ? "junction" : "dir");
-        else await cp(source, target, { recursive: true, errorOnExist: true });
+        if (skill.action === "conflict") console.log(`backup     ${await moveToBackup(destination.directory, skill.name, target)}`);
+        else await rm(target, { recursive: true, force: true });
       }
-      manifest.skills[plan.name] = {
-        digest: plan.digest,
-        mode: options.mode,
-        source: options.mode === "link" ? await realpath(source) : null,
-      };
     }
-    for (const retirement of retirements) {
-      if (retirement.state.state !== "missing") {
-        console.log(`${options.dryRun ? "would retire" : "retire"}   ${retirement.state.installedPath}`);
-        if (!options.dryRun) {
-          if (retirement.state.state === "modified") {
-            const backup = await moveToBackup(
-              destination.directory,
-              retirement.name,
-              retirement.state.installedPath,
-            );
-            console.log(`backup     ${backup}`);
-          } else {
-            await rm(retirement.state.installedPath, { recursive: true, force: true });
-          }
-        }
-      }
-      delete manifest.skills[retirement.name];
+    if (!options.dryRun) {
+      if (options.mode === "link") await symlink(source, target, process.platform === "win32" ? "junction" : "dir");
+      else await cp(source, target, { recursive: true, errorOnExist: true });
     }
-    manifest.packageVersion = packageJson.version;
-    manifest.target = destination.target;
-    await writeManifest(destination.directory, manifest, options.dryRun);
+    manifest.skills[skill.name] = { digest: skill.digest, mode: options.mode, source: options.mode === "link" ? await realpath(source) : null };
   }
-  if ((options.target === "copilot" || options.target === "all") && options.scope === "project") {
+  for (const retirement of plan.retirements) {
+    if (retirement.state.state !== "missing") {
+      console.log(`${options.dryRun ? "would retire" : "retire"}   ${retirement.state.installedPath}`);
+      if (!options.dryRun) {
+        if (retirement.state.state === "modified") {
+          console.log(`backup     ${await moveToBackup(destination.directory, retirement.name, retirement.state.installedPath)}`);
+        } else await rm(retirement.state.installedPath, { recursive: true, force: true });
+      }
+    }
+    delete manifest.skills[retirement.name];
+  }
+  manifest.packageVersion = version;
+  manifest.target = destination.target;
+  await writeManifest(destination.directory, manifest, options.dryRun);
+}
+
+async function applyExtras(options: Options): Promise<void> {
+  if (managesCopilotInstructions(options)) {
     const action = await changeInstructions(options.project, "install", options.dryRun);
-    console.log(`${action === "skip" ? "skip" : options.dryRun ? `would ${action}` : action} Copilot production instructions`);
+    printAction(action, "Copilot production instructions", options.dryRun);
     if (!options.dryRun) console.log("Copilot CLI: /skills list | /skills reload | /skills info <skill-name>");
   }
   if (options.scope === "project") {
     for (const target of hookTargets(options.target)) {
-      const action = await changeHooks(options.project, PACKAGE_ROOT, target, "install", options.dryRun);
-      console.log(`${action === "skip" ? "skip" : options.dryRun ? `would ${action}` : action} ${target} project hooks`);
+      printAction(await changeHooks(options.project, PACKAGE_ROOT, target, "install", options.dryRun, hookOptions(options)), `${target} project hooks`, options.dryRun);
     }
   }
-  if (options.scope === "user" && (options.target === "claude" || options.target === "all")) {
-    const action = await configureClaudeAttribution(homedir(), options.dryRun);
-    console.log(`${action === "skip" ? "skip" : options.dryRun ? `would ${action}` : action} Claude attribution settings`);
+  if (managesUserClaudeSettings(options)) {
+    printAction(await configureClaudeAttribution(homedir(), options.dryRun), "Claude attribution settings", options.dryRun);
   }
+}
+
+async function installOrUpdate(options: Options, command: "install" | "update"): Promise<void> {
+  await preflight(options);
+  const plans = await planInstall(options, command, await packagedSkills());
+  const conflicts = plans.flatMap((plan) => [
+    ...plan.skills.filter((skill) => skill.action === "conflict"),
+    ...plan.retirements.filter((retirement) => retirement.state.state === "modified"),
+  ]);
+  if (conflicts.length > 0 && !options.force) {
+    conflicts.forEach((conflict) => console.error(`conflict   ${conflict.state.installedPath}`));
+    throw new Error("existing or locally modified skills were not overwritten; review them or use --force");
+  }
+  await confirmForce(conflicts, options);
+  const version = await packageVersion();
+  for (const plan of plans) await applyPlan(plan, options, version);
+  await applyExtras(options);
 }
 
 async function uninstall(options: Options): Promise<void> {
@@ -499,9 +512,9 @@ async function inspect(options: Options): Promise<{
   const copilotInstructions = (options.target === "copilot" || options.target === "all") && options.scope === "project"
     ? await inspectInstructions(options.project) : undefined;
   const hooks = options.scope === "project"
-    ? await Promise.all(hookTargets(options.target).map((target) => inspectHooks(options.project, PACKAGE_ROOT, target)))
+    ? await Promise.all(hookTargets(options.target).map((target) => inspectHooks(options.project, PACKAGE_ROOT, target, hookOptions(options))))
     : undefined;
-  const claudeAttribution = options.target === "claude" || options.target === "all"
+  const claudeAttribution = includes(options, "claude") && !options.keepClaudeAttribution
     ? await inspectClaudeAttribution(options.scope === "user" ? homedir() : options.project) : undefined;
   return { packagedSkills: skills, currentPackageVersion: packageJson.version, installations,
     ...(claudeAttribution ? { claudeAttribution } : {}),
@@ -510,6 +523,49 @@ async function inspect(options: Options): Promise<{
 
 async function validateCanonical(): Promise<string[]> {
   return validateSkills(SKILLS_ROOT, await packagedSkills());
+}
+
+const AGENTS: { value: Exclude<Target, "all" | "shared">; label: string }[] = [
+  { value: "claude", label: "Claude Code" },
+  { value: "copilot", label: "GitHub Copilot" },
+  { value: "codex", label: "Codex" },
+  { value: "cursor", label: "Cursor" },
+  { value: "antigravity", label: "Google Antigravity" },
+];
+
+/** Ask which agents and which scope to install for. Returns null when the CLI should not prompt. */
+async function chooseInteractively(options: Options): Promise<Options[] | null> {
+  if (options.explicit || options.yes || options.json || !process.stdin.isTTY || !process.stdout.isTTY) return null;
+
+  intro("dotnet-production-agent-skills");
+  const relative = (target: Target, scope: Scope): string => {
+    const [destination] = destinations({ ...options, target, scope });
+    const base = scope === "user" ? homedir() : options.project;
+    return destination ? `${scope === "user" ? "~/" : "./"}${path.relative(base, destination.directory)}` : "";
+  };
+
+  const agents = await ask("Which agents do you want to install skills for?",
+    AGENTS.map((agent) => ({ value: agent.value, label: agent.label, hint: relative(agent.value, "user") })),
+    { multiple: true, initial: AGENTS.map((_, index) => index) });
+  const [scope] = await ask<Scope>("Where should they be installed?", [
+    { value: "user", label: "Global", hint: "all your projects (home directory)" },
+    { value: "project", label: "This project", hint: options.project },
+  ]);
+
+  const selected = AGENTS.map((agent) => agent.value).filter((value) => agents.includes(value));
+  const effects: string[] = [`${(await packagedSkills()).length} skills · ${scope === "user" ? "global" : "project"} scope`];
+  for (const agent of selected) effects.push(`${agent.padEnd(11)} → ${relative(agent, scope!)}`);
+  if (scope === "project") effects.push("Also adds command-guard hooks" + (selected.includes("copilot") ? " and Copilot instructions" : ""));
+  if (scope === "user" && selected.includes("claude") && !options.keepClaudeAttribution) effects.push("Also disables Claude commit/PR attribution in ~/.claude/settings.json");
+  note(effects);
+  const [proceed] = await ask("Install now?", [
+    { value: true, label: "Yes" },
+    { value: false, label: "No, cancel" },
+  ]);
+  if (!proceed) throw new WizardCancelled();
+
+  const chosen = selected.length === AGENTS.length ? (["all"] as Target[]) : selected;
+  return chosen.map((target) => ({ ...options, target, scope: scope! }));
 }
 
 function countStates(skills: readonly { state: InspectionState }[]): Record<string, number> {
@@ -536,7 +592,14 @@ async function main(): Promise<void> {
     const command = parsed.command as Command;
 
     if (command === "git-hook") console.log(await installGitHook(parsed.options.project, PACKAGE_ROOT, parsed.options.dryRun));
-    else if (command === "install" || command === "update") await installOrUpdate(parsed.options, command);
+    else if (command === "install" || command === "update") {
+      const runs = command === "install" ? await chooseInteractively(parsed.options) : null;
+      if (!runs) await installOrUpdate(parsed.options, command);
+      else {
+        for (const run of runs) await installOrUpdate(run, command);
+        outro(`${style.green("Done.")} Restart your agent, then run ${style.bold("doctor")} to verify.`);
+      }
+    }
     else if (command === "uninstall") await uninstall(parsed.options);
     else {
       const report = await inspect(parsed.options);
@@ -566,6 +629,11 @@ async function main(): Promise<void> {
       if (command === "doctor" && !output.healthy) process.exitCode = 1;
     }
   } catch (error) {
+    if (error instanceof WizardCancelled) {
+      outro("Cancelled. Nothing was changed.");
+      process.exitCode = 130;
+      return;
+    }
     const detail = error instanceof Error ? error.message : String(error);
     console.error(`error: ${detail}`);
     process.exitCode = 1;

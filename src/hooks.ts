@@ -4,9 +4,15 @@ import { createHash } from "node:crypto";
 
 export type HookTarget = "codex" | "copilot" | "claude" | "cursor" | "antigravity";
 export type HookState = "missing" | "unchanged" | "modified";
+export interface HookOptions { keepClaudeAttribution?: boolean }
 
 const OWNER = "dotnet-production-agent-skills";
-const COMMAND = "node .agent-guardrails/guard.mjs";
+const MARKER = ".agent-guardrails/guard.mjs";
+// Claude Code resolves the project root itself, so the guard still loads after the agent changes directory.
+// Other hosts run hooks from the project root.
+const commandFor = (target: HookTarget): string => target === "claude"
+  ? `node "$CLAUDE_PROJECT_DIR/${MARKER}" claude`
+  : `node ${MARKER} ${target}`;
 const SCRIPT_DIRECTORY = ".agent-guardrails";
 const SCRIPT_NAME = "guard.mjs";
 // Exact SHA-256 of the unmodified guard shipped before ownership markers.
@@ -69,7 +75,7 @@ function locations(projectRoot: string, target: HookTarget): { config: string; s
 }
 
 function handler(target: HookTarget): JsonObject {
-  return { type: "command", command: `${COMMAND} ${target}`, timeout: 10 };
+  return { type: "command", command: commandFor(target), timeout: 10 };
 }
 
 function managedGroup(target: HookTarget): JsonObject {
@@ -77,26 +83,33 @@ function managedGroup(target: HookTarget): JsonObject {
 }
 
 function containsManaged(value: unknown): boolean {
-  return (JSON.stringify(value) ?? "").includes(COMMAND);
+  return (JSON.stringify(value) ?? "").includes(MARKER);
 }
+
+/** True only for the exact current command, so older managed commands are migrated instead of kept. */
+function hasCurrent(value: unknown, target: HookTarget): boolean {
+  return (JSON.stringify(value) ?? "").includes(JSON.stringify(commandFor(target)).slice(1, -1));
+}
+
+const isManagedCommand = (value: unknown): boolean => typeof value === "string" && value.includes(MARKER);
 
 function withoutManaged(value: unknown): unknown[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((entry: unknown) => {
     if (!isObject(entry)) return [entry];
-    if (typeof entry.command === "string" && entry.command.startsWith(`${COMMAND} `)) return [];
+    if (isManagedCommand(entry.command)) return [];
     if (!Array.isArray(entry.hooks)) return [entry];
-    const retained = entry.hooks.filter((item: unknown) => !(isObject(item) && typeof item.command === "string" && item.command.startsWith(`${COMMAND} `)));
+    const retained = entry.hooks.filter((item: unknown) => !(isObject(item) && isManagedCommand(item.command)));
     return retained.length ? [{ ...entry, hooks: retained }] : containsManaged(entry) ? [] : [entry];
   });
 }
 
-function mergeConfig(current: JsonObject, target: HookTarget, install: boolean): JsonObject {
+function mergeConfig(current: JsonObject, target: HookTarget, install: boolean, options: HookOptions = {}): JsonObject {
   if (target === "copilot") {
     const next = { ...current };
     const hooks = isObject(current.hooks) ? { ...current.hooks } : {};
-    const entries = install && Array.isArray(hooks.preToolUse) && containsManaged(hooks.preToolUse) ? [...hooks.preToolUse as unknown[]] : withoutManaged(hooks.preToolUse);
-    if (install && !containsManaged(entries)) entries.push({ type: "command", command: `${COMMAND} copilot`, timeoutSec: 10 });
+    const entries = install && Array.isArray(hooks.preToolUse) && hasCurrent(hooks.preToolUse, target) ? [...hooks.preToolUse as unknown[]] : withoutManaged(hooks.preToolUse);
+    if (install && !hasCurrent(entries, target)) entries.push({ type: "command", command: commandFor("copilot"), timeoutSec: 10 });
     if (entries.length) hooks.preToolUse = entries; else delete hooks.preToolUse;
     if (install) {
       next.version = current.version ?? 1;
@@ -112,7 +125,7 @@ function mergeConfig(current: JsonObject, target: HookTarget, install: boolean):
     const next = { ...current };
     const group = isObject(current[OWNER]) ? { ...current[OWNER] as JsonObject } : {};
     const existing = group.PreToolUse;
-    if (install && !containsManaged(existing)) group.PreToolUse = [...(Array.isArray(existing) ? existing : []), managedGroup(target)];
+    if (install && !hasCurrent(existing, target)) group.PreToolUse = [...withoutManaged(existing), managedGroup(target)];
     if (!install) {
       const retained = withoutManaged(existing);
       if (retained.length) group.PreToolUse = retained; else delete group.PreToolUse;
@@ -124,14 +137,14 @@ function mergeConfig(current: JsonObject, target: HookTarget, install: boolean):
 
   const hooks = isObject(current.hooks) ? { ...current.hooks } : {};
   const event = target === "cursor" ? "preToolUse" : "PreToolUse";
-  const entries = install && Array.isArray(hooks[event]) && containsManaged(hooks[event]) ? [...hooks[event] as unknown[]] : withoutManaged(hooks[event]);
-  if (install && !containsManaged(entries)) entries.push(target === "cursor"
-    ? { command: `${COMMAND} cursor`, timeout: 10, matcher: "Shell|Read|Write", failClosed: true }
+  const entries = install && Array.isArray(hooks[event]) && hasCurrent(hooks[event], target) ? [...hooks[event] as unknown[]] : withoutManaged(hooks[event]);
+  if (install && !hasCurrent(entries, target)) entries.push(target === "cursor"
+    ? { command: commandFor("cursor"), timeout: 10, matcher: "Shell|Read|Write", failClosed: true }
     : managedGroup(target));
   if (entries.length) hooks[event] = entries;
   else delete hooks[event];
   const next = { ...current };
-  if (target === "claude" && install) {
+  if (target === "claude" && install && !options.keepClaudeAttribution) {
     // Suppress the host's default attribution instead of relying on a skill
     // being loaded before every commit or pull request.
     Object.assign(next, withoutClaudeAttribution(current));
@@ -146,11 +159,11 @@ async function expectedScript(packageRoot: string): Promise<string> {
   return readFile(path.join(packageRoot, "hooks", SCRIPT_NAME), "utf8");
 }
 
-export async function inspectHooks(projectRoot: string, packageRoot: string, target: HookTarget): Promise<{ target: HookTarget; state: HookState; config: string; script: string }> {
+export async function inspectHooks(projectRoot: string, packageRoot: string, target: HookTarget, options: HookOptions = {}): Promise<{ target: HookTarget; state: HookState; config: string; script: string }> {
   const files = locations(projectRoot, target);
   try {
     const [current, script] = await Promise.all([readJson(files.config), readFile(files.script, "utf8")]);
-    const expected = mergeConfig(current, target, true);
+    const expected = mergeConfig(current, target, true, options);
     const configMatches = JSON.stringify(current) === JSON.stringify(expected);
     return { target, state: configMatches && script === await expectedScript(packageRoot) ? "unchanged" : "modified", ...files };
   } catch (error) {
@@ -159,10 +172,10 @@ export async function inspectHooks(projectRoot: string, packageRoot: string, tar
   }
 }
 
-export async function changeHooks(projectRoot: string, packageRoot: string, target: HookTarget, action: "install" | "uninstall", dryRun: boolean): Promise<"install" | "update" | "remove" | "skip"> {
+export async function changeHooks(projectRoot: string, packageRoot: string, target: HookTarget, action: "install" | "uninstall", dryRun: boolean, options: HookOptions = {}): Promise<"install" | "update" | "remove" | "skip"> {
   const files = locations(projectRoot, target);
   const current = await readJson(files.config);
-  const next = mergeConfig(current, target, action === "install");
+  const next = mergeConfig(current, target, action === "install", options);
   const hasConfigChange = JSON.stringify(current) !== JSON.stringify(next);
   let script: string | null = null;
   try { script = await readFile(files.script, "utf8"); } catch (error) {

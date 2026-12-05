@@ -31,12 +31,12 @@ npx dotnet-production-agent-skills doctor --target all --scope project</code></p
 <h2>1. Install once per repository</h2>
 <p>Requires Git and Node.js 18 or later. Node.js must remain available on the PATH used by your terminal or IDE when it runs Git.</p>
 <p>After <strong>v0.3.3 is published</strong>, run from your repository root:</p>
-<pre><code>npx dotnet-production-agent-skills@0.3.3 git-hook</code></pre>
+<pre><code>npx dotnet-production-agent-skills git-hook</code></pre>
 <p>Preview first, or select a repository explicitly:</p>
-<pre><code>npx dotnet-production-agent-skills@0.3.3 git-hook --dry-run
-npx dotnet-production-agent-skills@0.3.3 git-hook --project &quot;/path/to/repository&quot;</code></pre>
+<pre><code>npx dotnet-production-agent-skills git-hook --dry-run
+npx dotnet-production-agent-skills git-hook --project &quot;/path/to/repository&quot;</code></pre>
 <p>For Windows Command Prompt, use your Windows project path:</p>
-<pre><code>npx dotnet-production-agent-skills@0.3.3 git-hook --project &quot;C:\Projects\MyApi&quot;</code></pre>
+<pre><code>npx dotnet-production-agent-skills git-hook --project &quot;C:\Projects\MyApi&quot;</code></pre>
 <p>The command prints the installed hook path. It respects <code>core.hooksPath</code> and linked worktrees without changing Git configuration. If your configured hooks directory is shared between repositories, the installed hook applies wherever that directory is used. Re-running the command verifies an identical installed hook. A different existing hook is preserved, even with <code>--force</code>.</p>
 <p>This is a separate opt-in: <code>install</code>, <code>update</code>, and <code>uninstall</code> for agent skills do not install, update, or remove this Git hook. Each developer or agent checkout needs its own setup; cloning a repository does not automatically activate local Git hooks.</p>
 <h2>2. Commit normally</h2>

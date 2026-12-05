@@ -6,8 +6,10 @@
   const file = process.argv[2];
   if (!file) throw new Error("Expected the commit message file path.");
   const message = await readFile(file, "utf8");
-  if (/^\s*co-authored-by\s*:/im.test(message)) {
-    process.stderr.write("BLOCKED: Commit rejected — Co-authored-by trailers are strictly forbidden. Remove ALL co-author attribution from the commit message and retry. Do not bypass this hook or attempt alternative attribution methods.\n");
+  const ai = "(?:claude|anthropic|copilot|codex|cursor|gemini|chatgpt|gpt|openai|llm|\\bai\\b)";
+  const attribution = new RegExp(`^\\s*co-authored-by\\s*:|^\\s*(?:generated|assisted|created|written|coded|built|produced)-by\\s*:|(?:generated|assisted|created|written|coded|built|produced|co-authored)[\\s-]+(?:with|by)\\b[^\\n]{0,60}${ai}|🤖`, "im");
+  if (attribution.test(message)) {
+    process.stderr.write("BLOCKED: Commit rejected — Co-authored-by trailers and AI/agent attribution footers are strictly forbidden. Remove ALL attribution from the commit message and retry. Do not bypass this hook or attempt alternative attribution methods.\n");
     process.exitCode = 1;
   }
 })().catch((error) => {
