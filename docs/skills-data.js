@@ -31,6 +31,20 @@ window.SKILLS_DATA = [
     examplePrompt: "Discard current uncommitted assumptions from the previous prompt and reorient to the new instructions."
   },
   {
+    id: "requirement-spec",
+    name: "requirement-spec",
+    category: "workflow",
+    categoryName: "Workflow & Orientation",
+    icon: "📝",
+    badge: "Planning",
+    description: "Turn rough requirement notes, in any language mix, into a precise implementation spec before any code changes.",
+    whenToUse: "Use when the user pastes informal notes about a requirement, the existing flow and the intended change, and wants them specified before implementation.",
+    tags: ["spec", "planning", "requirements", "approval"],
+    hasReferences: false,
+    references: [],
+    examplePrompt: "Order status webhook lo ippudu flow idhi... naku kavalsindi idhi. Ee notes ni spec ga raasi, nenu ok annaka implement chey."
+  },
+  {
     id: "safe-terminal",
     name: "safe-terminal",
     category: "workflow",

@@ -9,6 +9,7 @@ Choose the smallest matching workflow. Do not turn classification into a deliver
 
 | Request | Load |
 | --- | --- |
+| Rough requirement notes to turn into a plan | `requirement-spec`, then implementation after approval |
 | Bug fix | `bug-investigation`, then implementation/testing/validation as needed |
 | Minor enhancement | `dotnet-implementation`; add contract/shared-impact skills when touched |
 | Major feature | `dotnet-architecture` and `dotnet-implementation` |
