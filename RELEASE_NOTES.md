@@ -1,6 +1,6 @@
 # Release notes
 
-## Unreleased
+## v0.4.2 — Interactive installer and guard hardening
 
 ### New
 
@@ -23,6 +23,11 @@
 ### Fixed
 
 - Documentation catalog linked three skills to reference files that do not exist.
+
+### Upgrade
+
+- Run `npx dotnet-production-agent-skills@0.4.2 update --target all`; add `--scope project` for a project installation. Review local changes first.
+- Existing targets, scopes, modes, and CLI flags remain supported.
 
 ## v0.4.1 — Claude attribution fix
 
