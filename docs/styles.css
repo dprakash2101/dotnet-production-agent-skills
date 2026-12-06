@@ -138,10 +138,10 @@ code {
 
 .nav-container {
   display: flex;
-  min-height: 68px;
+  min-height: 64px;
   align-items: center;
   justify-content: space-between;
-  gap: 24px;
+  gap: 16px;
 }
 
 .nav-brand {
@@ -176,23 +176,30 @@ code {
 }
 
 .nav-links {
-  gap: 24px;
+  gap: 4px;
 }
 
 .nav-actions {
-  gap: 10px;
+  gap: 8px;
+  padding-left: 16px;
+  border-left: 1px solid var(--border-color);
 }
 
 .nav-link {
+  padding: 7px 12px;
+  border-radius: var(--radius-sm);
   color: var(--text-secondary);
   font-size: 0.9rem;
   font-weight: 600;
   text-decoration: none;
+  white-space: nowrap;
+  transition: color var(--transition), background-color var(--transition);
 }
 
 .nav-link:hover,
 .nav-link:focus-visible {
-  color: var(--accent-primary);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
 }
 
 .nav-btn,
@@ -214,7 +221,14 @@ code {
 }
 
 .theme-toggle-btn {
+  width: 38px;
+  padding: 0;
   cursor: pointer;
+}
+
+/* Header toggle is icon-only; the aria-label and title carry the meaning. */
+.theme-toggle-label {
+  display: none;
 }
 
 .theme-toggle-icon {
@@ -1262,8 +1276,7 @@ code {
 }
 
 @media (max-width: 540px) {
-  .navbar .nav-btn span,
-  .theme-toggle-label {
+  .navbar .nav-btn span {
     display: none;
   }
 
