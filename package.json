@@ -1,6 +1,6 @@
 {
   "name": "dotnet-production-agent-skills",
-  "version": "0.3.0",
+  "version": "0.4.4",
   "description": "Portable production .NET engineering skills for coding agents",
   "license": "MIT",
   "author": {
