@@ -23,7 +23,7 @@ import { changeInstructions, inspectInstructions } from "./copilot/instructions.
 import { changeHooks, configureClaudeAttribution, hookTargets, inspectClaudeAttribution, inspectHooks, removeSharedHookScript, type HookOptions, type HookState } from "./hooks.js";
 import { validateSkills } from "./skills/validation.js";
 import { installGitHook } from "./git-hook.js";
-import { ask, intro, note, outro, style, WizardCancelled } from "./wizard.js";
+import { ask, banner, box, intro, note, outro, spinner, style, WizardCancelled } from "./wizard.js";
 
 type Command = "install" | "update" | "list" | "doctor" | "uninstall" | "git-hook";
 type Target = "all" | "shared" | "codex" | "copilot" | "claude" | "cursor" | "antigravity";
@@ -537,7 +537,8 @@ const AGENTS: { value: Exclude<Target, "all" | "shared">; label: string }[] = [
 async function chooseInteractively(options: Options): Promise<Options[] | null> {
   if (options.explicit || options.yes || options.json || !process.stdin.isTTY || !process.stdout.isTTY) return null;
 
-  intro("dotnet-production-agent-skills");
+  await banner(await packageVersion());
+  intro("Install setup");
   const relative = (target: Target, scope: Scope): string => {
     const [destination] = destinations({ ...options, target, scope });
     const base = scope === "user" ? homedir() : options.project;
@@ -568,6 +569,30 @@ async function chooseInteractively(options: Options): Promise<Options[] | null> 
   return chosen.map((target) => ({ ...options, target, scope: scope! }));
 }
 
+/** Run an install while capturing its per-skill log lines, so the spinner can stay on one row. */
+async function installWithProgress(run: Options, label: string): Promise<string[]> {
+  const captured: string[] = [];
+  const original = console.log;
+  const progress = spinner(`Installing for ${label}…`);
+  console.log = (...args: unknown[]): void => {
+    const line = args.map(String).join(" ");
+    captured.push(line);
+    const match = /^(install|replace)\s+.*[\\/]([^\\/]+)$/.exec(line);
+    if (match) progress.update(`Installing for ${label} ${style.gray("· " + match[2])}`);
+  };
+  try {
+    await installOrUpdate(run, "install");
+  } catch (error) {
+    console.log = original;
+    progress.stop(`${label} failed`, false);
+    throw error;
+  }
+  console.log = original;
+  const count = new Set(captured.filter((line) => /^(install|replace)\s/.test(line)).map((line) => line.split(/[\\/]/).pop())).size;
+  progress.stop(`${label} ${style.gray(count ? `· ${count} skill${count === 1 ? "" : "s"} written` : "· already up to date")}`);
+  return captured;
+}
+
 function countStates(skills: readonly { state: InspectionState }[]): Record<string, number> {
   return skills.reduce<Record<string, number>>((counts, entry) => {
     counts[entry.state] = (counts[entry.state] ?? 0) + 1;
@@ -582,7 +607,8 @@ async function main(): Promise<void> {
       console.log(usage());
       return;
     }
-    const parsed = parseArgs(argv);
+    const interactive = argv.length === 0 && Boolean(process.stdin.isTTY && process.stdout.isTTY);
+    const parsed = interactive ? { command: "install", options: parseArgs(["install"]).options } : parseArgs(argv);
     if (parsed.options.help || !parsed.command) {
       console.log(usage());
       return;
@@ -596,8 +622,17 @@ async function main(): Promise<void> {
       const runs = command === "install" ? await chooseInteractively(parsed.options) : null;
       if (!runs) await installOrUpdate(parsed.options, command);
       else {
-        for (const run of runs) await installOrUpdate(run, command);
-        outro(`${style.green("Done.")} Restart your agent, then run ${style.bold("doctor")} to verify.`);
+        for (const run of runs) {
+          const label = run.target === "all" ? "all agents" : AGENTS.find((agent) => agent.value === run.target)?.label ?? run.target;
+          await installWithProgress(run, label);
+        }
+        console.log(style.gray("│"));
+        box("Installed", [
+          `${style.green("✓")} ${runs[0]!.scope === "user" ? "Globally, for every project" : `In this project ${style.gray(runs[0]!.project)}`}`,
+          `${style.green("✓")} Restart your agent to load the skills`,
+          `${style.gray("›")} Verify with ${style.bold("npx dotnet-production-agent-skills doctor")}`,
+        ]);
+        outro(style.green("Happy shipping."));
       }
     }
     else if (command === "uninstall") await uninstall(parsed.options);

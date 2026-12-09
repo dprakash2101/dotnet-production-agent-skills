@@ -124,3 +124,124 @@ export function ask<T>(
     input.on("keypress", onKey);
   });
 }
+
+// ---------------------------------------------------------------------------
+// Animated presentation: banner, spinner, and summary box.
+// Animation only runs on an interactive color terminal outside CI.
+// ---------------------------------------------------------------------------
+
+const animated = (): boolean =>
+  Boolean(process.stdout.isTTY) && !process.env.NO_COLOR && !process.env.CI && !process.env.NO_ANIMATION;
+
+const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** 256-colour green ramp, dark to bright, used for the logo gradient. */
+const GREENS = [22, 28, 34, 35, 41, 42, 48];
+const green256 = (code: number, text: string): string => (color ? `\x1b[38;5;${code}m${text}\x1b[0m` : text);
+
+const LOGO = [
+  "██████╗  ██████╗ ████████╗███╗   ██╗███████╗████████╗",
+  "██╔══██╗██╔═══██╗╚══██╔══╝████╗  ██║██╔════╝╚══██╔══╝",
+  "██║  ██║██║   ██║   ██║   ██╔██╗ ██║█████╗     ██║   ",
+  "██║  ██║██║   ██║   ██║   ██║╚██╗██║██╔══╝     ██║   ",
+  "██████╔╝╚██████╔╝   ██║   ██║ ╚████║███████╗   ██║   ",
+  "╚═════╝  ╚═════╝    ╚═╝   ╚═╝  ╚═══╝╚══════╝   ╚═╝   ",
+];
+
+/** Paint one logo row, with a horizontal green gradient; `upTo` limits how many columns are visible. */
+function logoRow(row: string, rowIndex: number, upTo: number): string {
+  const width = row.length;
+  let out = "";
+  for (let column = 0; column < Math.min(upTo, width); column += 1) {
+    const char = row[column]!;
+    if (char === " ") {
+      out += char;
+      continue;
+    }
+    const position = (column / width + rowIndex * 0.04) * (GREENS.length - 1);
+    out += green256(GREENS[Math.min(GREENS.length - 1, Math.round(position))]!, char);
+  }
+  return out;
+}
+
+/** Print the logo with a left-to-right reveal, then a tagline. Static when not animated. */
+export async function banner(version: string): Promise<void> {
+  const tagline = `${style.bold("Production agent skills for .NET")} ${style.gray(`v${version}`)}`;
+  if (!animated()) {
+    console.log(`\n${LOGO.map((row, index) => logoRow(row, index, row.length)).join("\n")}\n  ${tagline}\n`);
+    return;
+  }
+  const width = LOGO[0]!.length;
+  const step = 4;
+  process.stdout.write("\x1b[?25l\n");
+  try {
+    for (let reveal = 0; reveal <= width + step; reveal += step) {
+      const frame = LOGO.map((row, index) => logoRow(row, index, reveal)).join("\n");
+      process.stdout.write(`${frame}\n`);
+      if (reveal < width) {
+        await sleep(14);
+        process.stdout.write(`\x1b[${LOGO.length}A`);
+      }
+    }
+    const text = "Production agent skills for .NET";
+    process.stdout.write("  ");
+    for (const char of text) {
+      process.stdout.write(style.bold(char));
+      await sleep(12);
+    }
+    process.stdout.write(` ${style.gray(`v${version}`)}\n\n`);
+  } finally {
+    process.stdout.write("\x1b[?25h");
+  }
+}
+
+export interface Spinner {
+  /** Change the text shown next to the spinner. */
+  update(text: string): void;
+  /** Stop and replace the spinner with a final line. */
+  stop(finalText: string, ok?: boolean): void;
+}
+
+const FRAMES = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
+
+/** Show a braille spinner on the wizard rail. Falls back to plain lines when not animated. */
+export function spinner(text: string): Spinner {
+  let label = text;
+  if (!animated()) {
+    console.log(`${BAR}  ${label}`);
+    return {
+      update: (next) => {
+        label = next;
+      },
+      stop: (finalText, ok = true) => console.log(`${ok ? style.green("◇") : style.yellow("▲")}  ${finalText}`),
+    };
+  }
+  let frame = 0;
+  process.stdout.write("\x1b[?25l");
+  const draw = (): void => {
+    process.stdout.write(`\r\x1b[K${style.cyan(FRAMES[frame++ % FRAMES.length]!)}  ${label}`);
+  };
+  draw();
+  const timer = setInterval(draw, 80);
+  return {
+    update: (next) => {
+      label = next;
+    },
+    stop: (finalText, ok = true) => {
+      clearInterval(timer);
+      process.stdout.write(`\r\x1b[K${ok ? style.green("◇") : style.yellow("▲")}  ${finalText}\n\x1b[?25h`);
+    },
+  };
+}
+
+/** Draw a rounded box around lines (ANSI-aware width). */
+export function box(title: string, lines: readonly string[]): void {
+  const strip = (value: string): string => value.replace(/\x1b\[[0-9;]*m/g, "");
+  const inner = Math.max(strip(title).length + 2, ...lines.map((line) => strip(line).length)) + 2;
+  const top = `${style.gray("╭─")} ${style.bold(title)} ${style.gray("─".repeat(Math.max(0, inner - strip(title).length - 3)) + "╮")}`;
+  console.log(top);
+  for (const line of lines) {
+    console.log(`${style.gray("│")} ${line}${" ".repeat(inner - strip(line).length - 1)}${style.gray("│")}`);
+  }
+  console.log(style.gray(`╰${"─".repeat(inner)}╯`));
+}
