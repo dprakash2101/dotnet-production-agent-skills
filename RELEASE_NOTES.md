@@ -1,6 +1,6 @@
 # Release notes
 
-## v0.4.3 — Animated installer and requirement-spec skill
+## v0.4.4 — Animated installer and requirement-spec skill
 
 ### New
 
@@ -19,7 +19,7 @@
 
 ### Upgrade
 
-- Run `npx dotnet-production-agent-skills@0.4.3 update --target all`; add `--scope project` for a project installation. Review local changes first.
+- Run `npx dotnet-production-agent-skills@0.4.4 update --target all`; add `--scope project` for a project installation. Review local changes first.
 
 ## v0.4.2 — Interactive installer and guard hardening
 
