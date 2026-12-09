@@ -1,5 +1,26 @@
 # Release notes
 
+## v0.4.4 — Animated installer and requirement-spec skill
+
+### New
+
+- Animated installer: running the CLI with no arguments in a terminal (`npx dotnet-production-agent-skills`) now opens the setup wizard with an animated logo, asks which agents to install for (Claude Code, GitHub Copilot, Codex, Cursor, Google Antigravity) and whether to install globally or into the current project, shows exactly what will change, then installs with a live progress spinner and a summary of next steps.
+- New `requirement-spec` skill: turn rough notes into an approved specification before implementation starts. `task-router` now routes to it.
+
+### Improved
+
+- The animation turns itself off in CI, when output is piped, and when `NO_COLOR` or `NO_ANIMATION` is set. Those runs print plain, scriptable lines as before.
+- Docs site header redesigned to reduce clutter.
+
+### Compatibility
+
+- No change to targets, scopes, modes, or flags. Passing `--target`, `--scope`, `--project`, `--yes`, or `--json` still skips every prompt.
+- `npm i` alone only downloads the package; use `npx dotnet-production-agent-skills` (or run the command after a global install) to open the wizard.
+
+### Upgrade
+
+- Run `npx dotnet-production-agent-skills@0.4.4 update --target all`; add `--scope project` for a project installation. Review local changes first.
+
 ## v0.4.2 — Interactive installer and guard hardening
 
 ### New
