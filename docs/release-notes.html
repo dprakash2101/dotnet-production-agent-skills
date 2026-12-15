@@ -40,7 +40,56 @@
 
       <div class="release-list-heading"><span>Recent updates</span><span>Newest first</span></div>
 
-      <article class="release-entry release-entry-featured" aria-labelledby="v042-title">
+      <article class="release-entry release-entry-featured" aria-labelledby="v046-title">
+        <div class="release-entry-topline"><p class="release-status status-prepared">v0.4.6 · Ready for release</p><span class="release-type">Installer</span></div>
+        <h2 id="v046-title">Installer agent picker fixes</h2>
+        <p class="release-summary">Choosing one agent now installs only that agent, and you can tick several, with a summary that matches what is written.</p>
+        <h3>Improved</h3>
+        <ul>
+          <li>Choosing agents in the installer: no agent is ticked at the start. Press Enter on the highlighted agent to install for only that agent, or tick several with space (for example Claude Code and GitHub Copilot) to install for exactly those.</li>
+          <li>The setup summary lists each folder that will be written and the agents it serves, so it matches what is installed.</li>
+        </ul>
+        <h3>Fixed</h3>
+        <ul>
+          <li>Choosing a single agent such as Claude Code in the installer installed skills for every agent, because all five agents started ticked.</li>
+          <li>The summary listed <code>~/.copilot/skills</code> and <code>~/.cursor/skills</code> when all agents were chosen, although that choice writes the shared <code>.agents/skills</code> and <code>.claude/skills</code> folders.</li>
+          <li>The progress line counted Claude attribution settings as a skill, so Claude Code reported one skill too many.</li>
+        </ul>
+        <h3>Compatibility</h3>
+        <ul>
+          <li>No change to targets, scopes, modes, or flags. Choosing all five agents still installs the same folders as <code>--target all</code>, and existing installations keep working.</li>
+        </ul>
+        <h3>Upgrade</h3>
+        <ul>
+          <li>Run <code>npx dotnet-production-agent-skills@0.4.6 update --target all</code>; add <code>--scope project</code> for a project installation. Review local changes first.</li>
+        </ul>
+      </article>
+
+      <article class="release-entry" aria-labelledby="v045-title">
+        <div class="release-entry-topline"><p class="release-status status-published"><a href="https://www.npmjs.com/package/dotnet-production-agent-skills/v/0.4.5">Released in v0.4.5</a></p><span class="release-type">Guardrails</span></div>
+        <h2 id="v045-title">Command guard limited to attribution</h2>
+        <p class="release-summary">The agent guard now has a single rule and no longer interferes with ordinary commands.</p>
+        <h3>Improved</h3>
+        <ul>
+          <li>The agent guard now has one rule: it rejects <code>git commit</code> and pull request commands that carry co-author trailers, AI generated-by or assisted-by footers, or an AI author. Every other command goes through.</li>
+        </ul>
+        <h3>Fixed</h3>
+        <ul>
+          <li>The guard no longer blocks or prompts for valid work such as force pushes, <code>git reset --hard</code>, <code>git clean -f</code>, <code>git branch -D</code>, recursive deletes, and reading credential-like files.</li>
+        </ul>
+        <h3>Compatibility</h3>
+        <ul>
+          <li>Force pushes, destructive Git operations, and credential access are now governed by your host permissions and server-side controls such as branch protection, not by this hook.</li>
+          <li><code>.agent-guardrails/policy.json</code> (<code>protectedBranches</code>, <code>allowForcePush</code>) is no longer read. Leaving the file in place does no harm.</li>
+          <li>Hook configuration files and the guard script location are unchanged, and existing project hook installs keep working.</li>
+        </ul>
+        <h3>Upgrade</h3>
+        <ul>
+          <li>Run <code>npx dotnet-production-agent-skills@0.4.5 update --target all</code>; add <code>--scope project</code> for a project installation. Review local changes first.</li>
+        </ul>
+      </article>
+
+      <article class="release-entry" aria-labelledby="v042-title">
         <div class="release-entry-topline"><p class="release-status status-prepared">v0.4.2 · Ready for release</p><span class="release-type">Installer &amp; guardrails</span></div>
         <h2 id="v042-title">Interactive installer and guard hardening</h2>
         <p class="release-summary">Adds a guided installer, a parsing-based command guard, and two new skills, with clearer attribution controls.</p>
