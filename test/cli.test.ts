@@ -5,6 +5,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { resolveSelection } from "../src/wizard.js";
 
 const repository = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const cli = path.join(repository, "dist", "src", "cli.js");
@@ -532,4 +533,12 @@ test("--keep-claude-attribution leaves Claude attribution settings untouched", a
   assert.equal(result.status, 0, result.stderr);
   await assert.rejects(readFile(path.join(home, ".claude", "settings.json"), "utf8"));
   assert.doesNotMatch(result.stdout, /Claude attribution settings/);
+});
+
+test("multi-select confirms the highlighted agent when nothing is ticked, and every ticked agent otherwise", () => {
+  // Regression: all agents used to start ticked, so pressing enter on "Claude Code" installed every agent.
+  assert.deepEqual(resolveSelection(new Set(), 0, true), [0]);
+  assert.deepEqual(resolveSelection(new Set(), 3, true), [3]);
+  assert.deepEqual(resolveSelection(new Set([2, 0]), 4, true), [0, 2]);
+  assert.deepEqual(resolveSelection(new Set([1]), 2, false), [2]);
 });

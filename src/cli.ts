@@ -547,15 +547,31 @@ async function chooseInteractively(options: Options): Promise<Options[] | null> 
 
   const agents = await ask("Which agents do you want to install skills for?",
     AGENTS.map((agent) => ({ value: agent.value, label: agent.label, hint: relative(agent.value, "user") })),
-    { multiple: true, initial: AGENTS.map((_, index) => index) });
+    { multiple: true, initial: [] });
   const [scope] = await ask<Scope>("Where should they be installed?", [
     { value: "user", label: "Global", hint: "all your projects (home directory)" },
     { value: "project", label: "This project", hint: options.project },
   ]);
 
   const selected = AGENTS.map((agent) => agent.value).filter((value) => agents.includes(value));
+  // Picking every agent uses the shared layout (.agents/skills + .claude/skills), exactly like --target all.
+  const chosen = selected.length === AGENTS.length ? (["all"] as Target[]) : selected;
+  const runs = chosen.map((target) => ({ ...options, target, scope: scope! }));
+
+  // List the folders that will really be written, with every agent each folder serves.
+  const folders = new Map<string, string[]>();
+  for (const run of runs) {
+    for (const destination of destinations(run)) {
+      const base = run.scope === "user" ? homedir() : run.project;
+      const shown = `${run.scope === "user" ? "~/" : "./"}${path.relative(base, destination.directory)}`;
+      const names = run.target !== "all"
+        ? [AGENTS.find((agent) => agent.value === run.target)!.label]
+        : destination.target === "shared" ? ["Codex", "GitHub Copilot", "Cursor", "Google Antigravity"] : ["Claude Code"];
+      folders.set(shown, [...(folders.get(shown) ?? []), ...names.filter((name) => !(folders.get(shown) ?? []).includes(name))]);
+    }
+  }
   const effects: string[] = [`${(await packagedSkills()).length} skills · ${scope === "user" ? "global" : "project"} scope`];
-  for (const agent of selected) effects.push(`${agent.padEnd(11)} → ${relative(agent, scope!)}`);
+  for (const [folder, names] of folders) effects.push(`${folder} → ${names.join(", ")}`);
   if (scope === "project") effects.push("Also adds command-guard hooks" + (selected.includes("copilot") ? " and Copilot instructions" : ""));
   if (scope === "user" && selected.includes("claude") && !options.keepClaudeAttribution) effects.push("Also disables Claude commit/PR attribution in ~/.claude/settings.json");
   note(effects);
@@ -565,8 +581,7 @@ async function chooseInteractively(options: Options): Promise<Options[] | null> 
   ]);
   if (!proceed) throw new WizardCancelled();
 
-  const chosen = selected.length === AGENTS.length ? (["all"] as Target[]) : selected;
-  return chosen.map((target) => ({ ...options, target, scope: scope! }));
+  return runs;
 }
 
 /** Run an install while capturing its per-skill log lines, so the spinner can stay on one row. */
@@ -588,7 +603,7 @@ async function installWithProgress(run: Options, label: string): Promise<string[
     throw error;
   }
   console.log = original;
-  const count = new Set(captured.filter((line) => /^(install|replace)\s/.test(line)).map((line) => line.split(/[\\/]/).pop())).size;
+  const count = new Set(captured.filter((line) => /^(install|replace)\s+\S*[\\/]/.test(line)).map((line) => line.split(/[\\/]/).pop())).size;
   progress.stop(`${label} ${style.gray(count ? `· ${count} skill${count === 1 ? "" : "s"} written` : "· already up to date")}`);
   return captured;
 }
