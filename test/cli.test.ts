@@ -415,14 +415,15 @@ test("all-target uninstall removes every managed hook configuration and shared s
   await assert.rejects(readFile(path.join(project, ".agent-guardrails", "guard.mjs"), "utf8"), { code: "ENOENT" });
 });
 
-test("guardrail blocks destructive commands and sensitive files for every host", async () => {
+test("guardrail blocks co-author attribution for every host and allows other commands", async () => {
   const guard = path.join(repository, "hooks", "guard.mjs");
+  const attribution = 'git commit -m "Fix\n\nCo-Authored-By: Claude <noreply@anthropic.com>"';
   const cases = [
-    ["codex", { tool_name: "Bash", tool_input: { command: "git push --force origin main" } }],
-    ["copilot", { toolName: "bash", toolArgs: { command: "git reset --hard" } }],
-    ["claude", { tool_name: "Read", tool_input: { file_path: "/repo/.env" } }],
-    ["cursor", { tool_name: "Shell", tool_input: { command: "cat .env" } }],
-    ["antigravity", { toolCall: { name: "run_command", args: { CommandLine: "rm -rf /" } } }],
+    ["codex", { tool_name: "Bash", tool_input: { command: attribution } }],
+    ["copilot", { toolName: "bash", toolArgs: { command: attribution } }],
+    ["claude", { tool_name: "Bash", tool_input: { command: attribution } }],
+    ["cursor", { tool_name: "Shell", tool_input: { command: attribution } }],
+    ["antigravity", { toolCall: { name: "run_command", args: { CommandLine: attribution } } }],
   ] as const;
   for (const [host, payload] of cases) {
     const blocked = spawnSync(process.execPath, [guard, host], { input: JSON.stringify(payload), encoding: "utf8" });
@@ -430,7 +431,7 @@ test("guardrail blocks destructive commands and sensitive files for every host",
     assert.match(blocked.stdout, /deny/);
   }
   const allowed = spawnSync(process.execPath, [guard, "antigravity"], {
-    input: JSON.stringify({ toolCall: { name: "run_command", args: { CommandLine: "dotnet test" } } }), encoding: "utf8",
+    input: JSON.stringify({ toolCall: { name: "run_command", args: { CommandLine: "rm -rf build && sed -i s/old/new/ file.txt" } } }), encoding: "utf8",
   });
   assert.match(allowed.stdout, /allow/);
 });

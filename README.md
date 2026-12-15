@@ -306,28 +306,9 @@ External consumers are never assumed absent just because no internal repository 
 
 The CLI installs and manages guidance; it does not route prompts or load every skill for every task. Clear skill descriptions help the coding agent select relevant knowledge. Universal rules belong in repository instructions. Command blocking belongs in host-supported hooks. Project installs now configure native hooks for every supported coding agent using one shared, dependency-free guard script. The installer manages its own hook entries; review the proposed changes with `--dry-run`.
 
-The guard parses each command (quotes, `;`/`&&`/`|` chains, heredocs, `$(...)`, `sudo`/`env` wrappers and `sh -c`/`eval`) and judges it by arguments rather than raw text, so `git commit -m "explain git reset --hard"` is allowed while `sudo git push origin +main` is not.
+The guard has one rule: it denies `git commit` and `gh pr create/edit` commands that contain co-author trailers, AI generated-by or assisted-by footers, or an AI `--author`/`--trailer`. Every other command is allowed, including force pushes, `git reset --hard`, deletions, and `replace` or `sed` edits. Force pushes, destructive Git operations, and credential access are governed by host permissions and server-side controls such as branch protection, not by this hook.
 
-| Operation | Decision |
-| :--- | :--- |
-| Force push, `--delete`, or `+refspec` to a protected branch (`main`, `master`, `develop`, `release/*`, `hotfix/*`, …) | **Denied** |
-| `--force-with-lease` to any other branch (the normal post-rebase push) | Allowed |
-| Plain `--force` / `-f` / `+branch` to another branch | **Asks** for approval (Claude Code, Cursor); denied on hosts that cannot prompt |
-| `git reset --hard`, `git clean -f`, `git branch -D` | **Asks** (Claude Code, Cursor); denied elsewhere |
-| Recursive deletion of `/`, `~`, `$HOME` or top-level system directories | Denied |
-| Reading `.env*` (except examples), private keys, `*.pem`/`*.pfx`, `secrets.json` | Denied |
-| Co-author trailers, AI footers, or an AI `--author` in commits and PRs | Denied |
-
-To allow force pushes you accept, a human can add `.agent-guardrails/policy.json` (found by searching upward from the working directory):
-
-```json
-{
-  "protectedBranches": ["staging"],
-  "allowForcePush": ["feature/*", "dependabot/*"]
-}
-```
-
-`allowForcePush` takes precedence over the default protected list. The guard fails closed: invalid input or an internal error blocks the call instead of silently disabling the guard. The checks remain best effort: shell aliases, scripts, other tools and host payload differences can evade them, and Node.js must be available to the host. They are not a sandbox or a complete security boundary; use host permissions, sandboxing, least-privilege access, and server-side checks (branch protection) for stronger enforcement. Claude Code resolves the guard through `$CLAUDE_PROJECT_DIR`, so it still loads after the agent changes directory. Host configuration is written to `.codex/hooks.json`, `.github/hooks/dotnet-production-agent-skills.json`, `.claude/settings.json`, `.cursor/hooks.json`, or `.agents/hooks.json` for Antigravity.
+The guard fails closed: invalid input or an internal error blocks the call instead of silently disabling the guard. The checks remain best effort: shell aliases, scripts, other tools and host payload differences can evade them, and Node.js must be available to the host. They are not a sandbox or a complete security boundary; use host permissions, sandboxing, least-privilege access, and server-side checks (branch protection) for stronger enforcement. Claude Code resolves the guard through `$CLAUDE_PROJECT_DIR`, so it still loads after the agent changes directory. Host configuration is written to `.codex/hooks.json`, `.github/hooks/dotnet-production-agent-skills.json`, `.claude/settings.json`, `.cursor/hooks.json`, or `.agents/hooks.json` for Antigravity.
 
 Project hooks are configured on project-scope installation; user-scope skill installs do not add them. Hosts may require trust, enablement, a supported version, and a working Node.js executable. Confirm activation using the host's hook diagnostics. `doctor` inspects installed configuration and script contents; it does not prove that a host executed the hook. Host timeout and error behavior differ. Avoid logging hook inputs because they may contain secrets.
 
