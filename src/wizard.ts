@@ -40,6 +40,15 @@ export function outro(message: string): void {
 }
 
 /**
+ * Indices confirmed when the user presses enter. In a multi-select list with nothing ticked, enter picks the
+ * highlighted row, so "move to Claude Code, press enter" installs only Claude Code.
+ */
+export function resolveSelection(selected: ReadonlySet<number>, cursor: number, multiple: boolean): number[] {
+  if (!multiple || selected.size === 0) return [cursor];
+  return [...selected].sort((a, b) => a - b);
+}
+
+/**
  * Render a keyboard-driven list. `multiple` allows toggling with space; otherwise enter picks the highlighted item.
  * Resolves with the chosen values, or rejects with WizardCancelled on Ctrl+C / Esc.
  */
@@ -64,7 +73,9 @@ export function ask<T>(
       const hint = choice.hint ? `  ${style.gray(choice.hint)}` : "";
       lines.push(`${BAR}  ${mark} ${label}${hint}`);
     });
-    const help = multiple ? "↑/↓ move · space select · a toggle all · enter confirm" : "↑/↓ move · enter confirm";
+    const help = multiple
+      ? "↑/↓ move · space tick several · a toggle all · enter confirm (highlighted one if none ticked)"
+      : "↑/↓ move · enter confirm";
     lines.push(`${BAR}  ${warning ? style.yellow(warning) : style.gray(help)}`);
     return lines;
   };
@@ -112,12 +123,10 @@ export function ask<T>(
         else choices.forEach((_, index) => selected.add(index));
         warning = "";
       } else if (key.name === "return") {
-        if (!multiple) {
-          selected.clear();
-          selected.add(cursor);
-        }
-        if (selected.size === 0) warning = "Select at least one option (space)";
-        else return finish(choices.filter((_, index) => selected.has(index)).map((choice) => choice.value));
+        const picked = resolveSelection(selected, cursor, multiple);
+        selected.clear();
+        picked.forEach((index) => selected.add(index));
+        return finish(picked.map((index) => choices[index]!.value));
       }
       paintFrame(render());
     };

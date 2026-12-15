@@ -1,5 +1,46 @@
 # Release notes
 
+## v0.4.6 — Installer agent picker fixes
+
+### Improved
+
+- Choosing agents in the installer: no agent is ticked at the start. Press Enter on the highlighted agent to install for only that agent, or tick several with space (for example Claude Code and GitHub Copilot) to install for exactly those.
+- The setup summary lists each folder that will be written and the agents it serves, so it matches what is installed.
+
+### Fixed
+
+- Choosing a single agent such as Claude Code in the installer installed skills for every agent, because all five agents started ticked.
+- The summary listed `~/.copilot/skills` and `~/.cursor/skills` when all agents were chosen, although that choice writes the shared `.agents/skills` and `.claude/skills` folders.
+- The progress line counted Claude attribution settings as a skill, so Claude Code reported one skill too many.
+
+### Compatibility
+
+- No change to targets, scopes, modes, or flags. Choosing all five agents still installs the same folders as `--target all`, and existing installations keep working.
+
+### Upgrade
+
+- Run `npx dotnet-production-agent-skills@0.4.6 update --target all`; add `--scope project` for a project installation. Review local changes first.
+
+## v0.4.5 — Command guard limited to attribution
+
+### Improved
+
+- The agent guard now has one rule: it rejects `git commit` and pull request commands that carry co-author trailers, AI generated-by or assisted-by footers, or an AI author. Every other command goes through.
+
+### Fixed
+
+- The guard no longer blocks or prompts for valid work such as force pushes, `git reset --hard`, `git clean -f`, `git branch -D`, recursive deletes, and reading credential-like files.
+
+### Compatibility
+
+- Force pushes, destructive Git operations, and credential access are now governed by your host permissions and server-side controls such as branch protection, not by this hook.
+- `.agent-guardrails/policy.json` (`protectedBranches`, `allowForcePush`) is no longer read. Leaving the file in place does no harm.
+- Hook configuration files and the guard script location are unchanged, and existing project hook installs keep working.
+
+### Upgrade
+
+- Run `npx dotnet-production-agent-skills@0.4.5 update --target all`; add `--scope project` for a project installation. Review local changes first.
+
 ## v0.4.4 — Animated installer and requirement-spec skill
 
 ### New
